@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { useApp } from '../store/app';
+import type { Change, Conflict } from '../store/logic';
+import { Inspector } from './Inspector';
+
+export function RightColumn({ changes, conflicts }: { changes: Change[]; conflicts: Conflict[] }) {
+  const s = useApp();
+  const showPill = s.mode === 'edition' && (changes.length > 0 || !!s.applyError);
+  return (
+    <div className="right-col">
+      {showPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
+      {!s.dzOpen && (s.selection ? <Inspector /> : <Overview />)}
+    </div>
+  );
+}
+
+function UnappliedPill({ changes, conflicts }: { changes: Change[]; conflicts: Conflict[] }) {
+  const s = useApp();
+  const [open, setOpen] = useState(false);
+  const err = s.applyError;
+  const expanded = open || !!err;
+  return (
+    <div className={`upill${expanded ? '' : ' collapsed'}${err ? ' error' : ''}`}>
+      <div className="top">
+        <button className="cnt" onClick={() => setOpen(!open)}>
+          <span className={`dot ${err ? 'red' : 'amber'}`} />
+          {err ? `Apply failed · ${err.length} conflict${err.length === 1 ? '' : 's'}` : `${changes.length} unapplied change${changes.length === 1 ? '' : 's'}`}
+          {expanded ? <ChevronUp size={15} strokeWidth={1} /> : <ChevronDown size={15} strokeWidth={1} />}
+        </button>
+        <div style={{ flex: 1 }} />
+        <button className="discard" onClick={s.discard} disabled={s.applying}>Discard</button>
+        <button className="btn dark" onClick={s.apply} disabled={s.applying}>{s.applying ? <><Loader2 size={14} className="spin" />Applying</> : err ? 'Apply again' : 'Apply'}</button>
+      </div>
+      {expanded && (
+        <div className="list">
+          {err && (
+            <div style={{ marginBottom: 6 }}>
+              {conflicts.map((c) => (
+                <button key={c.id} className="ch" onClick={() => c.nodes[0] && s.select({ kind: 'node', id: c.nodes[0] })}>
+                  <span className="dot red" /><span style={{ color: 'var(--red-d)', fontWeight: 500 }}>{c.text}</span>
+                </button>
+              ))}
+              <div className="help" style={{ padding: '2px 6px 8px' }}>Nothing was applied. Fix the conflicts and apply again; the live configuration keeps running.</div>
+              <div className="divider" style={{ margin: '4px 0 6px' }} />
+            </div>
+          )}
+          {changes.map((c) => (
+            <button key={c.id} className="ch" onClick={() => c.focus && s.select({ kind: c.id.startsWith('nl-') ? 'edge' : 'node', id: c.focus })}>
+              <span className="dot amber" style={{ alignSelf: 'center' }} /><span style={{ fontWeight: 500 }}>{c.label}</span><span className="d">{c.detail}</span>
+            </button>
+          ))}
+          {!err && <div className="help" style={{ padding: '6px 6px 0' }}>Select a change to find it on the canvas.</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Overview() {
+  const s = useApp();
+  const cfg = s.mode === 'edition' ? s.draft : s.applied;
+  const rt = s.runtime;
+  const conn = cfg.accounts.filter((a) => rt.accounts[a.id] === 'connected').length;
+  const bots = cfg.automations.filter((a) => a.kind === 'bot');
+  const sigs = cfg.automations.filter((a) => a.kind === 'signal');
+  const disc = cfg.accounts.filter((a) => rt.accounts[a.id] === 'disconnected');
+  const failed = bots.filter((b) => rt.automations[b.id] === 'failed');
+  return (
+    <div className="overview">
+      <div style={{ fontWeight: 700, fontSize: 14, margin: '0 0 12px 2px' }}>Overview</div>
+      <div className="grid">
+        <div className="cell"><div className="l">Groups</div><div className="v">{cfg.groups.length}</div></div>
+        <div className="cell"><div className="l">Accounts</div><div className="v">{cfg.accounts.length}</div></div>
+        <div className="cell"><div className="l">Connected</div><div className="v">{conn} <small>/ {cfg.accounts.length}</small></div></div>
+        <div className="cell"><div className="l">Automations</div><div className="v">{cfg.automations.length}</div></div>
+        <div className="cell"><div className="l">Bots running</div><div className="v">{bots.filter((b) => rt.automations[b.id] === 'running').length} <small>/ {bots.length}</small></div></div>
+        <div className="cell"><div className="l">Signals</div><div className="v">{sigs.filter((b) => rt.automations[b.id] === 'enabled').length} <small>/ {sigs.length}</small></div></div>
+      </div>
+      {(disc.length > 0 || failed.length > 0) && (
+        <button className="attn" style={{ border: 0, width: '100%', textAlign: 'left' }} onClick={() => s.select({ kind: 'node', id: (failed[0] ?? disc[0]).id })}>
+          <span className="dot amber" style={{ marginTop: 5 }} />
+          <div>
+            <div className="l">Needs attention</div>
+            {failed.map((b) => <div key={b.id} className="t">{b.name} failed</div>)}
+            {disc.slice(0, 3).map((a) => <div key={a.id} className="t">{a.name} is disconnected</div>)}
+          </div>
+        </button>
+      )}
+    </div>
+  );
+}

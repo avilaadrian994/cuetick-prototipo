@@ -1,0 +1,27 @@
+import { X } from 'lucide-react';
+import { useApp } from '../store/app';
+
+export function Toasts({ top = 24 }: { top?: number }) {
+  const toasts = useApp((s) => s.toasts);
+  const dismiss = useApp((s) => s.dismissToast);
+  return (
+    <div className="toasts" style={{ top }}>
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast ${t.tone}`}>
+          <div style={{ flex: 1 }}>
+            <div className="t">{t.title}</div>
+            {t.detail && <div className="d">{t.detail}</div>}
+            {t.lines && (
+              <div style={{ marginTop: 6, display: 'grid', gap: 2 }}>
+                {t.lines.map((l, i) => (
+                  <div key={i} className="d" style={{ color: l.tone === 'error' ? 'var(--red-d)' : undefined }}>{l.text}</div>
+                ))}
+              </div>
+            )}
+          </div>
+          <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => dismiss(t.id)} aria-label="Close"><X size={14} strokeWidth={1.5} /></button>
+        </div>
+      ))}
+    </div>
+  );
+}

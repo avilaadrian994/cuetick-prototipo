@@ -1,0 +1,151 @@
+import type { Config, Platform, Automation, Link } from '../data/types';
+
+export const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 7)}`;
+export const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+
+export const kindLabel: Record<string, string> = { bot: 'Bot', signal: 'Signal', calendar: 'Calendar', station: 'Trade Station' };
+
+export function groupPlatform(c: Config, groupId: string): Platform | 'Unknown' | 'Mixed' {
+  const ps = new Set(c.accounts.filter((a) => a.groupId === groupId).map((a) => a.platform));
+  if (ps.size === 0) return 'Unknown';
+  if (ps.size > 1) return 'Mixed';
+  return [...ps][0];
+}
+
+export function targetPlatform(c: Config, key: string): Platform | 'Unknown' | 'Mixed' {
+  const [t, id] = splitKey(key);
+  if (t === 'g') return groupPlatform(c, id);
+  return c.accounts.find((a) => a.id === id)?.platform ?? 'Unknown';
+}
+
+export function splitKey(key: string): ['g' | 'a', string] {
+  return [key.slice(0, 1) as 'g' | 'a', key.slice(2)];
+}
+
+export function targetName(c: Config, key: string) {
+  const [t, id] = splitKey(key);
+  if (t === 'g') return c.groups.find((g) => g.id === id)?.name ?? '?';
+  return c.accounts.find((a) => a.id === id)?.name ?? '?';
+}
+
+/** Platform an automation works on: declared by a bot, deduced for a signal. */
+export function autoPlatform(c: Config, a: Automation): Platform | 'Unknown' | 'Mixed' | 'Multi' {
+  if (a.kind === 'calendar' || a.kind === 'station') return 'Multi';
+  if (a.kind === 'bot') return a.platform ?? 'Unknown';
+  const ps = new Set<string>();
+  c.links.filter((l) => l.source === a.id).forEach((l) => {
+    const p = targetPlatform(c, l.target);
+    if (p !== 'Unknown') ps.add(p);
+  });
+  if (ps.size === 0) return 'Unknown';
+  if (ps.size > 1 || ps.has('Mixed')) return 'Mixed';
+  return [...ps][0] as Platform;
+}
+
+/** Accounts reached by a link target */
+export function accountsOf(c: Config, key: string) {
+  const [t, id] = splitKey(key);
+  return t === 'g' ? c.accounts.filter((a) => a.groupId === id) : c.accounts.filter((a) => a.id === id);
+}
+
+export function reachedAccounts(c: Config, autoId: string) {
+  const set = new Map<string, ReturnType<typeof accountsOf>[number]>();
+  c.links.filter((l) => l.source === autoId).forEach((l) => accountsOf(c, l.target).forEach((a) => set.set(a.id, a)));
+  return [...set.values()];
+}
+
+export type Validity = { ok: true } | { ok: false; reason: string };
+
+/** Validates a new link from source to target key (D19 / spec rules). */
+export function canLink(c: Config, source: string, target: string): Validity {
+  const a = c.automations.find((x) => x.id === source);
+  if (!a) return { ok: false, reason: 'Not an automation' };
+  if (c.links.some((l) => l.source === source && l.target === target)) return { ok: false, reason: 'Already linked' };
+  const [t, id] = splitKey(target);
+  if (t === 'a') {
+    const acc = c.accounts.find((x) => x.id === id);
+    if (acc?.groupId && c.links.some((l) => l.source === source && l.target === `g:${acc.groupId}`))
+      return { ok: false, reason: 'Its group is already linked' };
+  } else {
+    const members = c.accounts.filter((x) => x.groupId === id).map((x) => `a:${x.id}`);
+    if (c.links.some((l) => l.source === source && members.includes(l.target)))
+      return { ok: false, reason: 'Some accounts of this group are linked' };
+  }
+  if (a.kind === 'bot' || a.kind === 'signal') {
+    const need = autoPlatform(c, a);
+    const tp = targetPlatform(c, target);
+    if (tp === 'Mixed') return { ok: false, reason: 'Group mixes platforms' };
+    if (need !== 'Unknown' && need !== 'Mixed' && tp !== 'Unknown' && tp !== need)
+      return { ok: false, reason: `Needs ${need}, this is ${tp}` };
+  }
+  return { ok: true };
+}
+
+export interface Conflict { id: string; text: string; nodes: string[] }
+
+export function conflicts(c: Config): Conflict[] {
+  const out: Conflict[] = [];
+  c.groups.forEach((g) => {
+    if (groupPlatform(c, g.id) === 'Mixed') out.push({ id: `mix-${g.id}`, text: `${g.name} mixes platforms`, nodes: [g.id] });
+  });
+  c.automations.forEach((a) => {
+    if (a.kind !== 'bot' && a.kind !== 'signal') return;
+    const p = autoPlatform(c, a);
+    if (p === 'Mixed') out.push({ id: `pm-${a.id}`, text: `${a.name} reaches more than one platform`, nodes: [a.id] });
+    if (a.kind === 'bot') {
+      c.links.filter((l) => l.source === a.id).forEach((l) => {
+        const tp = targetPlatform(c, l.target);
+        if (tp !== 'Unknown' && tp !== a.platform) out.push({ id: `bp-${l.id}`, text: `${a.name} is ${a.platform}, ${targetName(c, l.target)} is ${tp}`, nodes: [a.id], });
+      });
+    }
+  });
+  // duplicated names
+  const dup = (arr: { name: string }[], label: string) => {
+    const seen = new Set<string>();
+    arr.forEach((x) => { const k = x.name.trim().toLowerCase(); if (seen.has(k)) out.push({ id: `dup-${label}-${k}`, text: `Two ${label} are called «${x.name}»`, nodes: [] }); seen.add(k); });
+  };
+  dup(c.groups, 'groups'); dup(c.accounts, 'accounts');
+  (['bot', 'signal', 'calendar', 'station'] as const).forEach((k) => dup(c.automations.filter((a) => a.kind === k), `${kindLabel[k]}s`));
+  return out;
+}
+
+export interface Change { id: string; label: string; detail: string; focus?: string }
+
+export function diff(applied: Config, draft: Config): Change[] {
+  const ch: Change[] = [];
+  const name = (c: Config, key: string) => targetName(c, key);
+  const autoName = (c: Config, id: string) => c.automations.find((a) => a.id === id)?.name ?? '?';
+  for (const g of draft.groups) {
+    const o = applied.groups.find((x) => x.id === g.id);
+    if (!o) ch.push({ id: `ng-${g.id}`, label: 'New group', detail: g.name, focus: g.id });
+    else if (o.name !== g.name) ch.push({ id: `rg-${g.id}`, label: 'Renamed', detail: `${o.name} → ${g.name}`, focus: g.id });
+  }
+  for (const g of applied.groups) if (!draft.groups.some((x) => x.id === g.id)) ch.push({ id: `dg-${g.id}`, label: 'Group removed', detail: g.name });
+  for (const a of draft.accounts) {
+    const o = applied.accounts.find((x) => x.id === a.id);
+    if (!o) { ch.push({ id: `na-${a.id}`, label: 'New account', detail: a.name, focus: a.id }); continue; }
+    if (o.name !== a.name) ch.push({ id: `ra-${a.id}`, label: 'Renamed', detail: `${o.name} → ${a.name}`, focus: a.id });
+    if (o.server !== a.server || o.login !== a.login || o.path !== a.path) ch.push({ id: `sa-${a.id}`, label: 'Connection changed', detail: a.name, focus: a.id });
+    if (o.groupId !== a.groupId) {
+      const gn = (c: Config, id: string | null) => (id ? c.groups.find((g) => g.id === id)?.name ?? '?' : 'Ungrouped');
+      ch.push({ id: `ma-${a.id}`, label: 'Moved', detail: `${a.name}: ${gn(applied, o.groupId)} → ${gn(draft, a.groupId)}`, focus: a.id });
+    }
+    if (JSON.stringify(o.linkedSymbols) !== JSON.stringify(a.linkedSymbols)) ch.push({ id: `ls-${a.id}`, label: 'Linked symbols', detail: a.name, focus: a.id });
+  }
+  for (const a of applied.accounts) if (!draft.accounts.some((x) => x.id === a.id)) ch.push({ id: `da-${a.id}`, label: 'Account removed', detail: a.name });
+  for (const a of draft.automations) {
+    const o = applied.automations.find((x) => x.id === a.id);
+    if (!o) { ch.push({ id: `nn-${a.id}`, label: `New ${kindLabel[a.kind].toLowerCase()}`, detail: a.name, focus: a.id }); continue; }
+    if (o.name !== a.name) ch.push({ id: `rn-${a.id}`, label: 'Renamed', detail: `${o.name} → ${a.name}`, focus: a.id });
+    const { name: _1, ...ra } = a; const { name: _2, ...ro } = o;
+    if (JSON.stringify(ra) !== JSON.stringify(ro)) ch.push({ id: `cn-${a.id}`, label: 'Settings changed', detail: a.name, focus: a.id });
+  }
+  for (const a of applied.automations) if (!draft.automations.some((x) => x.id === a.id)) ch.push({ id: `dn-${a.id}`, label: `${kindLabel[a.kind]} removed`, detail: a.name });
+  const lk = (l: Link) => `${l.source}>${l.target}`;
+  const al = new Set(applied.links.map(lk)); const dl = new Set(draft.links.map(lk));
+  for (const l of draft.links) if (!al.has(lk(l))) ch.push({ id: `nl-${l.id}`, label: 'New link', detail: `${autoName(draft, l.source)} → ${name(draft, l.target)}`, focus: l.id });
+  for (const l of applied.links) if (!dl.has(lk(l))) ch.push({ id: `dl-${l.id}`, label: 'Link removed', detail: `${autoName(applied, l.source)} → ${name(applied, l.target)}` });
+  return ch;
+}
+
+export const money = (n: number, cur = 'USD', dec = 0) => `${n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })} ${cur}`;
