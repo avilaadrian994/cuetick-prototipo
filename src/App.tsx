@@ -1,6 +1,6 @@
 import { createMemoryRouter, Navigate, RouterProvider, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Layout } from './shell/Layout';
 import { useApp } from './store/app';
 import { Login, Forgot, ResetPassword, CheckEmail } from './auth/Login';
@@ -17,6 +17,17 @@ function Guard({ children }: { children: ReactNode }) {
   const loc = useLocation();
   if (status === 'out') return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
   return <>{children}</>;
+}
+
+function useThemeSync() {
+  const pref = useApp((s) => s.settings.theme ?? 'light');
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => document.documentElement.setAttribute('data-theme', pref === 'system' ? (mq.matches ? 'dark' : 'light') : pref);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [pref]);
 }
 
 const S = ({ children }: { children: ReactNode }) => <Suspense fallback={null}>{children}</Suspense>;
@@ -41,5 +52,6 @@ const router = createMemoryRouter([
 ], { initialEntries: ['/canvas'] });
 
 export default function App() {
+  useThemeSync();
   return <RouterProvider router={router} />;
 }

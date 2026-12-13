@@ -45,7 +45,7 @@ function Account() {
   return (
     <div>
       <div className="sheet">
-        <div className="row" style={{ gap: 14, marginBottom: 18 }}><div className="avatar" style={{ width: 52, height: 52, background: '#E3F4F5', fontSize: 16 }}>{initials}</div><button className="btn" onClick={() => s.toast({ tone: 'info', title: 'Photo upload is not part of this prototype' })}>Upload photo</button><Tip>PNG or JPG, up to 2 MB. Square photos look best.</Tip></div>
+        <div className="row" style={{ gap: 14, marginBottom: 18 }}><div className="avatar" style={{ width: 52, height: 52, background: 'var(--c-e3f4f5)', fontSize: 16 }}>{initials}</div><button className="btn" onClick={() => s.toast({ tone: 'info', title: 'Photo upload is not part of this prototype' })}>Upload photo</button><Tip>PNG or JPG, up to 2 MB. Square photos look best.</Tip></div>
         <div className="field"><label>Full name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="field"><label>Email</label><input className="input" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <div className="row" style={{ justifyContent: 'space-between', marginTop: 20 }}>

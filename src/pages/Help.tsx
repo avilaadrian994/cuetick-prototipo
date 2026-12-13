@@ -75,7 +75,7 @@ export default function Help() {
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
                       {topics.map(({ i: I, t, guides }) => (
                         <button key={t} className="card" style={{ padding: 18, textAlign: 'left', cursor: 'pointer' }} onClick={() => setView({ kind: 'topic', topic: t })}>
-                          <span style={{ width: 34, height: 34, borderRadius: 8, background: '#DDFBFD', display: 'grid', placeItems: 'center', marginBottom: 14 }}><I size={17} strokeWidth={1} /></span>
+                          <span style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--c-ddfbfd)', display: 'grid', placeItems: 'center', marginBottom: 14 }}><I size={17} strokeWidth={1} /></span>
                           <div style={{ fontWeight: 500, fontSize: 14 }}>{t}</div><div className="help" style={{ marginTop: 4 }}>{guides.length} guides</div>
                         </button>
                       ))}
@@ -173,12 +173,12 @@ function Guide({ v, back }: { v: { guide: string; topic: string }; back: (topic?
       <h2 style={{ fontSize: 20, margin: '26px 0 14px' }}>Steps</h2>
       {steps.map(([t, d], i) => (
         <div key={t} className="row" style={{ alignItems: 'flex-start', gap: 14, marginBottom: 16 }}>
-          <span style={{ width: 28, height: 28, flex: 'none', borderRadius: 14, background: '#E2F6F9', color: '#0E6170', fontWeight: 700, fontSize: 13, display: 'grid', placeItems: 'center' }}>{i + 1}</span>
+          <span style={{ width: 28, height: 28, flex: 'none', borderRadius: 14, background: 'var(--c-e2f6f9)', color: 'var(--c-0e6170)', fontWeight: 700, fontSize: 13, display: 'grid', placeItems: 'center' }}>{i + 1}</span>
           <div><div style={{ fontWeight: 500, fontSize: 15 }}>{t}</div><div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--text2)', marginTop: 4 }}>{d}</div></div>
         </div>
       ))}
       <div className="card row" style={{ padding: '14px 16px', gap: 12, alignItems: 'flex-start', boxShadow: 'none', marginTop: 6 }}>
-        <Info size={18} strokeWidth={1.25} color="#0E6170" />
+        <Info size={18} strokeWidth={1.25} color="var(--c-0e6170)" />
         <div><div style={{ fontWeight: 500, fontSize: 14 }}>An account can only belong to one group</div><div style={{ fontSize: 14, lineHeight: 1.5, color: 'var(--text2)', marginTop: 2 }}>If you need the bot on a single account outside the group, link it to that account instead. Removing an account from the group also stops the bot on it.</div></div>
       </div>
       <div className="row" style={{ gap: 10, marginTop: 24 }}>

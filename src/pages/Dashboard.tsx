@@ -242,12 +242,12 @@ export default function Dashboard() {
                   <div className="help" style={{ marginBottom: 12 }}>Deposits and withdrawals are included.</div>
                   <ResponsiveContainer width="100%" height={360}>
                     <AreaChart data={series} margin={{ left: 0, right: 10, top: 10 }}>
-                      <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1C6E80" stopOpacity={0.16} /><stop offset="100%" stopColor="#1C6E80" stopOpacity={0.01} /></linearGradient></defs>
-                      <CartesianGrid vertical={false} stroke="#EDF0F1" />
-                      <XAxis dataKey="d" tick={{ fontSize: 11, fill: '#5E686D' }} tickLine={false} axisLine={false} minTickGap={40} />
-                      <YAxis tick={{ fontSize: 11, fill: '#5E686D' }} tickLine={false} axisLine={false} domain={['auto', 'auto']} tickFormatter={(v) => `${(v / 1000).toFixed(1)}k`} width={48} />
-                      <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid #E6EAEB', boxShadow: '0 8px 24px rgba(55,73,79,.08)', fontSize: 12 }} formatter={(v) => [money(Number(v), cur, 2), 'Balance']} />
-                      <Area type="linear" dataKey="bal" stroke="#1C6E80" strokeWidth={1.6} fill="url(#g1)" animationDuration={500} />
+                      <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--c-1c6e80)" stopOpacity={0.16} /><stop offset="100%" stopColor="var(--c-1c6e80)" stopOpacity={0.01} /></linearGradient></defs>
+                      <CartesianGrid vertical={false} stroke="var(--c-edf0f1)" />
+                      <XAxis dataKey="d" tick={{ fontSize: 11, fill: 'var(--c-5e686d)' }} tickLine={false} axisLine={false} minTickGap={40} />
+                      <YAxis tick={{ fontSize: 11, fill: 'var(--c-5e686d)' }} tickLine={false} axisLine={false} domain={['auto', 'auto']} tickFormatter={(v) => `${(v / 1000).toFixed(1)}k`} width={48} />
+                      <Tooltip contentStyle={{ borderRadius: 10, border: '1px solid var(--c-e6eaeb)', boxShadow: '0 8px 24px rgba(55,73,79,.08)', fontSize: 12 }} formatter={(v) => [money(Number(v), cur, 2), 'Balance']} />
+                      <Area type="linear" dataKey="bal" stroke="var(--c-1c6e80)" strokeWidth={1.6} fill="url(#g1)" animationDuration={500} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -277,8 +277,8 @@ export default function Dashboard() {
                           const k = d.toDateString();
                           const isToday = sameDay(d, END);
                           return (
-                            <button key={k} onClick={() => v && setDateF(dayPicked === k ? { kind: 'all' } : { kind: 'day', day: k })} style={{ height: 62, borderRadius: 6, border: dayPicked === k ? '1.5px solid var(--text)' : '1px solid var(--line)', boxShadow: dayPicked === k ? '0 4px 10px rgba(55,73,79,.05), 0 18px 18px rgba(55,73,79,.04), 0 40px 24px rgba(55,73,79,.03)' : 'none', position: 'relative', zIndex: dayPicked === k ? 1 : 0, background: !inM ? '#fff' : v > 0 ? '#EAF6EF' : v < 0 ? '#FBEDED' : 'var(--soft)', textAlign: 'left', padding: '4px 5px', opacity: inM ? 1 : 0.45, cursor: v ? 'pointer' : 'default' }}>
-                              {isToday ? <div style={{ fontSize: 10.5, fontWeight: 700, color: '#FFFFFF', background: v > 0 ? '#1F7A45' : v < 0 ? '#B42318' : '#0F1214', width: 18, height: 18, borderRadius: 9, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', margin: '-1px 0 -1px -3px' }} title="Today">{d.getDate()}</div> : <div style={{ fontSize: 10.5, color: 'var(--text2)' }}>{d.getDate()}</div>}
+                            <button key={k} onClick={() => v && setDateF(dayPicked === k ? { kind: 'all' } : { kind: 'day', day: k })} style={{ height: 62, borderRadius: 6, border: dayPicked === k ? '1.5px solid var(--text)' : '1px solid var(--line)', boxShadow: dayPicked === k ? '0 4px 10px rgba(55,73,79,.05), 0 18px 18px rgba(55,73,79,.04), 0 40px 24px rgba(55,73,79,.03)' : 'none', position: 'relative', zIndex: dayPicked === k ? 1 : 0, background: !inM ? 'var(--c-ffffff)' : v > 0 ? 'var(--c-eaf6ef)' : v < 0 ? 'var(--c-fbeded)' : 'var(--soft)', textAlign: 'left', padding: '4px 5px', opacity: inM ? 1 : 0.45, cursor: v ? 'pointer' : 'default' }}>
+                              {isToday ? <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--c-ffffff)', background: v > 0 ? 'var(--c-1f7a45)' : v < 0 ? 'var(--c-b42318)' : 'var(--c-0f1214)', width: 18, height: 18, borderRadius: 9, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', margin: '-1px 0 -1px -3px' }} title="Today">{d.getDate()}</div> : <div style={{ fontSize: 10.5, color: 'var(--text2)' }}>{d.getDate()}</div>}
                               {v !== 0 && <><div className={v > 0 ? 'pos' : 'neg'} style={{ fontWeight: 500, fontSize: 11 }}>{signed(v, 0)}</div><div className={v > 0 ? 'pos' : 'neg'} style={{ fontSize: 9.5 }}>{pctS(pct)}</div></>}
                             </button>
                           );

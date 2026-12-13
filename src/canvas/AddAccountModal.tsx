@@ -44,7 +44,7 @@ export function AddAccountModal({ onClose, at }: { onClose: () => void; at: { x:
       <div className="row" style={{ gap: 6, margin: '12px 0 20px' }}>
         {steps.map((t, i) => (
           <div key={t} className="row" style={{ gap: 6, flex: 1 }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 700, background: step > i + 1 ? 'var(--green)' : step === i + 1 ? 'var(--text)' : 'var(--soft2)', color: step >= i + 1 ? '#fff' : 'var(--muted)' }}>{step > i + 1 ? <Check size={12} /> : i + 1}</span>
+            <span style={{ width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 700, background: step > i + 1 ? 'var(--green)' : step === i + 1 ? 'var(--text)' : 'var(--soft2)', color: step >= i + 1 ? 'var(--c-ffffff)' : 'var(--muted)' }}>{step > i + 1 ? <Check size={12} /> : i + 1}</span>
             <span style={{ fontSize: 12, fontWeight: step === i + 1 ? 500 : 400, color: step === i + 1 ? 'var(--text)' : 'var(--muted)' }}>{t}</span>
             {i < 2 && <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />}
           </div>

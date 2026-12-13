@@ -146,7 +146,7 @@ export const AccountNode = memo(({ data, selected }: NodeProps & { data: D }) =>
       <div className="gic" style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--soft2)', display: 'grid', placeItems: 'center' }}><KindIcon kind="account" size={17} /></div>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 700 }}>{acc.name}</div>
-        <div style={{ fontSize: 11.5, color: '#5E686D' }}>{acc.platform} · {acc.server}</div>
+        <div style={{ fontSize: 11.5, color: 'var(--c-5e686d)' }}>{acc.platform} · {acc.server}</div>
       </div>
       <div className="bal" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 500 }}>{st === 'connected' ? money(acc.balance, acc.currency) : st === 'reconnecting' ? 'Reconnecting…' : 'Disconnected'}</div>
       {lt && !lt.ok && <span className="hint-lbl bad" style={{ left: '100%', marginLeft: 12 }}>{lt.reason}</span>}

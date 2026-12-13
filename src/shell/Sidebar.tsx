@@ -23,7 +23,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       {item('/settings', 'Settings', Settings)}
       {item('/help', 'Help', CircleHelp)}
       <NavLink to="/profile" className={({ isActive }) => `me${isActive ? ' active' : ''}`} style={{ marginTop: 12, ...(collapsed ? { padding: 8, justifyContent: 'center' } : {}) }} title="Profile">
-        <span className="avatar"><User size={15} strokeWidth={1} color="#3A4448" /></span>
+        <span className="avatar"><User size={15} strokeWidth={1} color="var(--c-3a4448)" /></span>
         {!collapsed && (
           <>
             <span style={{ flex: 1, minWidth: 0 }}>
