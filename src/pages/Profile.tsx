@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useNavigate, useParams, useBlocker } from 'react-router-dom';
-import { User, Lock, LogOut, CircleCheck } from 'lucide-react';
+import { User, Lock, LogOut } from 'lucide-react';
 import { Tip } from '../ui/Tip';
 import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
@@ -75,15 +75,15 @@ function Account() {
 function Security() {
   const s = useApp();
   const [cur, setCur] = useState(''); const [pw, setPw] = useState(''); const [pw2, setPw2] = useState('');
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(''); const [pwErr, setPwErr] = useState(false);
   const rules = pwRules(pw, s.auth.email, s.auth.name);
   useEffect(() => setErr(''), [cur]);
   return (
     <div className="sheet">
       <div className="field"><label>Current password</label><PasswordInput value={cur} onChange={setCur} error={!!err} />{err && <span className="err">{err}</span>}</div>
-      <div className="field"><label>New password</label><PasswordInput value={pw} onChange={setPw} />{pw && rules.map((r) => <div key={r.t} className={`rule${r.ok ? ' ok' : ''}`} style={{ display: 'flex', gap: 6, fontSize: 12, color: r.ok ? 'var(--green-d)' : 'var(--muted)' }}><CircleCheck size={13} strokeWidth={1.5} />{r.t}</div>)}</div>
+      <div className="field"><label className="lbl-row">New password<Tip>At least 12 characters, with letters and numbers. It can't contain your email or your name.</Tip></label><PasswordInput value={pw} onChange={(v) => { setPw(v); setPwErr(false); }} error={pwErr} />{pwErr && <span className="err">Use at least 12 characters, with letters and numbers, and not your email or name.</span>}</div>
       <div className="field"><label>Repeat new password</label><PasswordInput value={pw2} onChange={setPw2} error={!!pw2 && pw2 !== pw} /></div>
-      <button className="btn dark" style={{ marginTop: 6 }} disabled={!cur || !rules.every((r) => r.ok) || pw !== pw2} onClick={() => { if (cur !== s.auth.password) { setErr('Wrong password.'); return; } s.setPassword(pw); setCur(''); setPw(''); setPw2(''); s.toast({ tone: 'success', title: 'Password changed', detail: 'Other devices were signed out.' }); }}>Change password</button>
+      <button className="btn dark" style={{ marginTop: 6 }} disabled={!cur || !pw || pw !== pw2} onClick={() => { if (!rules.every((r) => r.ok)) { setPwErr(true); return; } if (cur !== s.auth.password) { setErr('Wrong password.'); return; } s.setPassword(pw); setCur(''); setPw(''); setPw2(''); s.toast({ tone: 'success', title: 'Password changed', detail: 'Use it the next time you sign in.' }); }}>Change password</button>
     </div>
   );
 }
