@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Copy, Plus, Trash2, X, Upload, Loader2, Check } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useApp } from '../store/app';
 import { accountsOf, autoPlatform, groupPlatform, kindLabel, money, reachedAccounts, splitKey, targetName, targetPlatform } from '../store/logic';
 import type { Account, Automation, CalendarRule, Config, Group, Link } from '../data/types';
@@ -39,7 +40,7 @@ function dupName(cfg: Config, kind: 'group' | 'account' | Automation['kind'], id
   return cfg.automations.some((g) => g.kind === kind && g.id !== id && g.name.toLowerCase() === n) ? `Another ${kindLabel[kind].toLowerCase()} already uses this name.` : undefined;
 }
 
-export function Inspector() {
+export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const s = useApp();
   const sel = s.selection!;
   const editing = s.mode === 'edition';
@@ -59,10 +60,11 @@ export function Inspector() {
   }
   if (!body) return null;
   return (
-    <div className="inspector" key={sel.id}>
+    <div className={`inspector${collapsed ? ' collapsed' : ''}`} key={sel.id} style={{ position: 'relative' }}>
+      <button className="icon-btn collapse-btn" style={{ position: 'absolute', right: 14, top: 14 }} aria-label={collapsed ? 'Expand' : 'Collapse'} title={collapsed ? 'Expand' : 'Collapse'} onClick={onToggle}>{collapsed ? <ChevronDown size={16} strokeWidth={1} /> : <ChevronUp size={16} strokeWidth={1} />}</button>
       <button className="icon-btn" style={{ position: 'absolute', right: 12, top: 12, width: 26, height: 26, display: 'none' }} onClick={() => s.select(null)}><X size={15} /></button>
       {body}
-      {editing && sel.kind === 'node' && (
+      {editing && !collapsed && sel.kind === 'node' && (
         <div className="sec">
           <button className="btn danger" style={{ width: '100%' }} onClick={() => setDel(true)}><Trash2 size={15} strokeWidth={1} />Remove from canvas</button>
         </div>

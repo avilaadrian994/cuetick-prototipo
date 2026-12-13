@@ -6,11 +6,13 @@ import { Inspector } from './Inspector';
 
 export function RightColumn({ changes, conflicts }: { changes: Change[]; conflicts: Conflict[] }) {
   const s = useApp();
+  const [insC, setInsC] = useState(false);
+  const [ovC, setOvC] = useState(false);
   const showPill = s.mode === 'edition' && (changes.length > 0 || !!s.applyError);
   return (
     <div className="right-col">
       {showPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
-      {!s.dzOpen && (s.selection ? <Inspector /> : <Overview />)}
+      {!s.dzOpen && (s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
     </div>
   );
 }
@@ -57,7 +59,7 @@ function UnappliedPill({ changes, conflicts }: { changes: Change[]; conflicts: C
   );
 }
 
-function Overview() {
+function Overview({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const s = useApp();
   const cfg = s.mode === 'edition' ? s.draft : s.applied;
   const rt = s.runtime;
@@ -67,18 +69,21 @@ function Overview() {
   const disc = cfg.accounts.filter((a) => rt.accounts[a.id] === 'disconnected');
   const failed = bots.filter((b) => rt.automations[b.id] === 'failed');
   return (
-    <div className="overview">
-      <div style={{ fontWeight: 700, fontSize: 14, margin: '0 0 12px 2px' }}>Overview</div>
-      <div className="grid">
+    <div className={`overview${collapsed ? ' collapsed' : ''}`}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: collapsed ? '0 0 0 2px' : '0 0 12px 2px' }}>
+        <div style={{ fontWeight: 700, fontSize: 14 }}>Overview</div>
+        <button className="icon-btn collapse-btn" aria-label={collapsed ? 'Expand' : 'Collapse'} title={collapsed ? 'Expand' : 'Collapse'} onClick={onToggle}>{collapsed ? <ChevronDown size={16} strokeWidth={1} /> : <ChevronUp size={16} strokeWidth={1} />}</button>
+      </div>
+      {!collapsed && <div className="grid">
         <div className="cell"><div className="l">Groups</div><div className="v">{cfg.groups.length}</div></div>
         <div className="cell"><div className="l">Accounts</div><div className="v">{cfg.accounts.length}</div></div>
         <div className="cell"><div className="l">Connected</div><div className="v">{conn} <small>/ {cfg.accounts.length}</small></div></div>
         <div className="cell"><div className="l">Automations</div><div className="v">{cfg.automations.length}</div></div>
         <div className="cell"><div className="l">Bots running</div><div className="v">{bots.filter((b) => rt.automations[b.id] === 'running').length} <small>/ {bots.length}</small></div></div>
         <div className="cell"><div className="l">Signals</div><div className="v">{sigs.filter((b) => rt.automations[b.id] === 'enabled').length} <small>/ {sigs.length}</small></div></div>
-      </div>
+      </div>}
       {(disc.length > 0 || failed.length > 0) && (
-        <button className="attn" style={{ border: 0, width: '100%', textAlign: 'left' }} onClick={() => s.select({ kind: 'node', id: (failed[0] ?? disc[0]).id })}>
+        <button className="attn" style={{ border: 0, width: '100%', textAlign: 'left', marginTop: collapsed ? 10 : undefined }} onClick={() => s.select({ kind: 'node', id: (failed[0] ?? disc[0]).id })}>
           <span className="dot amber" style={{ marginTop: 5 }} />
           <div>
             <div className="l">Needs attention</div>
