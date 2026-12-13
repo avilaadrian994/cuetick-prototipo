@@ -11,7 +11,7 @@ export function LockScreen() {
   return (
     <div className="scrim" style={{ background: 'rgba(252,252,252,.72)', backdropFilter: 'blur(14px)', zIndex: 300 }}>
       <form className="modal" style={{ width: 440, textAlign: 'center' }} onSubmit={(e) => { e.preventDefault(); if (!s.unlock(pw)) { setErr(true); setPw(''); } }}>
-        <div className="avatar" style={{ width: 52, height: 52, margin: '0 auto 12px', background: '#E3F4F5', fontSize: 16 }}>{initials}</div>
+        <div className="avatar" style={{ width: 52, height: 52, margin: '0 auto 12px', background: 'var(--c-e3f4f5)', fontSize: 16 }}>{initials}</div>
         <h3 style={{ fontSize: 20 }}>Session locked</h3>
         <p className="sub">{s.auth.email} · locked after 15 minutes without activity. Enter your password to continue where you were.</p>
         <div className="field" style={{ textAlign: 'left' }}><label>Password</label><PasswordInput value={pw} onChange={(v) => { setPw(v); setErr(false); }} error={err} autoFocus />{err && <span className="err">Wrong password.</span>}</div>

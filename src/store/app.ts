@@ -25,7 +25,7 @@ interface State {
   toasts: Toast[];
   applying: boolean;
   applyError: string[] | null;
-  settings: { tz: string; telegram: { token: string; chatId: string; connected: boolean } };
+  settings: { tz: string; theme?: 'light' | 'dark' | 'system'; telegram: { token: string; chatId: string; connected: boolean } };
   tool: 'pan' | 'select';
   locked: boolean;
   calendarOpen: boolean;
@@ -103,7 +103,7 @@ export const useApp = create<State>()(
     (set, get) => ({
       ...initial(),
       auth: { status: 'out', email: 'jordan.lee@example.com', name: 'Jordan Lee', failed: 0, lockUntil: 0, password: 'cuetick2026' },
-      settings: { tz: 'Europe/Madrid', telegram: { token: '', chatId: '', connected: false } },
+      settings: { tz: 'Europe/Madrid', theme: 'light', telegram: { token: '', chatId: '', connected: false } },
       setupDone: ['tour', 'account'],
 
       signIn: (email, pw) => {

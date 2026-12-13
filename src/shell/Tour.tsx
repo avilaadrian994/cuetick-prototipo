@@ -32,7 +32,7 @@ export function TourOverlay() {
           <span className="help" style={{ fontWeight: 500 }}>Step {step + 1} of {STEPS.length}</span>
           <button className="lnk-btn" onClick={() => go(null)}>Exit tour</button>
         </div>
-        <div className="row" style={{ gap: 4, margin: '12px 0 14px' }}>{STEPS.map((_, i) => <span key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i <= step ? '#0E6170' : 'var(--line)' }} />)}</div>
+        <div className="row" style={{ gap: 4, margin: '12px 0 14px' }}>{STEPS.map((_, i) => <span key={i} style={{ flex: 1, height: 4, borderRadius: 2, background: i <= step ? 'var(--c-0e6170)' : 'var(--line)' }} />)}</div>
         <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>{s.t}</div>
         <p style={{ margin: 0, fontSize: 14, lineHeight: 1.45, color: 'var(--text2)' }}>{s.d}</p>
         <div className="row" style={{ justifyContent: 'flex-end', marginTop: 16 }}>

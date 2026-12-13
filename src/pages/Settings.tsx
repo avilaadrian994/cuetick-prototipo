@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
-import { Globe, Send } from 'lucide-react';
+import { Globe, Send, SunMoon, Sun, Moon, Monitor } from 'lucide-react';
 import { Tip } from '../ui/Tip';
 import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
@@ -14,16 +14,17 @@ export default function Settings() {
   const { tab = 'time-zone' } = useParams();
   return (
     <>
-      <Topbar crumb="Settings" sub={tab === 'telegram' ? 'Telegram' : 'Time Zone'} />
+      <Topbar crumb="Settings" sub={tab === 'telegram' ? 'Telegram' : tab === 'appearance' ? 'Appearance' : 'Time Zone'} />
       <div className="content">
         <div className="subnav-page">
           <nav className="subnav">
             <div className="sec-title" style={{ margin: '0 10px 10px' }}>General</div>
             <NavLink to="/settings/time-zone" className={() => (tab === 'time-zone' ? 'active' : '')}><Globe size={16} strokeWidth={tab === 'time-zone' ? 1.5 : 1} />Time Zone</NavLink>
+            <NavLink to="/settings/appearance" className={() => (tab === 'appearance' ? 'active' : '')}><SunMoon size={16} strokeWidth={tab === 'appearance' ? 1.5 : 1} />Appearance</NavLink>
             <div className="sec-title" style={{ margin: '18px 10px 10px' }}>Channels</div>
             <NavLink to="/settings/telegram" className={() => (tab === 'telegram' ? 'active' : '')}><Send size={16} strokeWidth={tab === 'telegram' ? 1.5 : 1} />Telegram</NavLink>
           </nav>
-          <div style={{ padding: '12px 0 80px' }}>{tab === 'telegram' ? <Telegram /> : <TimeZone />}</div>
+          <div style={{ padding: '12px 0 80px' }}>{tab === 'telegram' ? <Telegram /> : tab === 'appearance' ? <Appearance /> : <TimeZone />}</div>
         </div>
         <Toasts />
       </div>
@@ -81,6 +82,24 @@ function Telegram() {
       <div style={{ marginTop: 20 }}>
         {tg.connected ? <button className="btn danger" onClick={disconnect}>Disconnect</button>
           : <button className="btn dark" onClick={connect} disabled={busy || !token || !chat}>{busy ? 'Connecting…' : 'Connect'}</button>}
+      </div>
+    </div>
+  );
+}
+
+function Appearance() {
+  const s = useApp();
+  const cur = s.settings.theme ?? 'light';
+  const opts = [['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'System', Monitor]] as const;
+  return (
+    <div className="sheet">
+      <div className="appearance">
+        {opts.map(([k, label, I]) => (
+          <button key={k} className={`ap-card${cur === k ? ' on' : ''}`} aria-pressed={cur === k} onClick={() => s.setSettings((x) => { x.theme = k; })}>
+            <span className={`ap-prev ap-${k}`}><span /><span /><span /></span>
+            <span className="row" style={{ gap: 8, fontSize: 13.5, fontWeight: 500 }}><I size={16} strokeWidth={cur === k ? 1.5 : 1} />{label}</span>
+          </button>
+        ))}
       </div>
     </div>
   );
