@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Loader2 } from 'lucide-react';
 import { useApp } from '../store/app';
 import type { Change, Conflict } from '../store/logic';
 import { Inspector } from './Inspector';
@@ -72,7 +72,7 @@ function Overview({ collapsed, onToggle }: { collapsed: boolean; onToggle: () =>
     <div className={`overview${collapsed ? ' collapsed' : ''}`}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: collapsed ? '0 0 0 2px' : '0 0 12px 2px' }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>Overview</div>
-        <button className="icon-btn collapse-btn" aria-label={collapsed ? 'Expand' : 'Collapse'} title={collapsed ? 'Expand' : 'Collapse'} onClick={onToggle}>{collapsed ? <ChevronDown size={16} strokeWidth={1} /> : <ChevronUp size={16} strokeWidth={1} />}</button>
+        <button className="icon-btn collapse-btn" aria-label={collapsed ? 'Expand' : 'Collapse'} title={collapsed ? 'Expand' : 'Collapse'} onClick={onToggle}>{collapsed ? <ChevronRight size={20} strokeWidth={1.25} /> : <ChevronDown size={20} strokeWidth={1.25} />}</button>
       </div>
       {!collapsed && <div className="grid">
         <div className="cell"><div className="l">Groups</div><div className="v">{cfg.groups.length}</div></div>
