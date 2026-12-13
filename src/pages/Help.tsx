@@ -47,7 +47,7 @@ export default function Help() {
     <>
       <Topbar crumb="Help" />
       <div className="content">
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 760px) 360px', gap: 24, padding: '36px 32px 80px', justifyContent: 'center' }}>
+        <div className="help-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 760px) 360px', gap: 24, padding: '36px 32px 80px', justifyContent: 'center' }}>
           <div>
             {view.kind === 'guide' ? <Guide v={view} back={(t) => setView(t ? { kind: 'topic', topic: t } : { kind: 'home' })} /> : (
               <>
@@ -72,7 +72,7 @@ export default function Help() {
                 ) : (
                   <>
                     <div className="sec-title" style={{ marginTop: 26 }}>Topics</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+                    <div className="topics" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
                       {topics.map(({ i: I, t, guides }) => (
                         <button key={t} className="card" style={{ padding: 18, textAlign: 'left', cursor: 'pointer' }} onClick={() => setView({ kind: 'topic', topic: t })}>
                           <span style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--c-ddfbfd)', display: 'grid', placeItems: 'center', marginBottom: 14 }}><I size={17} strokeWidth={1} /></span>

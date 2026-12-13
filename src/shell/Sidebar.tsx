@@ -3,7 +3,7 @@ import { ChartLine, Waypoints, Settings, CircleHelp, PanelLeft, User, ChevronRig
 import { Logo } from '../ui/Logo';
 import { useApp } from '../store/app';
 
-export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+export function Sidebar({ collapsed, onToggle, fixed }: { collapsed: boolean; onToggle: () => void; fixed?: boolean }) {
   const name = useApp((s) => s.auth.name);
   const item = (to: string, label: string, Icon: typeof Settings) => (
     <NavLink to={to} className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`} title={label}>
@@ -13,7 +13,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   return (
     <aside className="sidebar" style={collapsed ? { padding: '22px 12px 20px' } : undefined}>
       <div className="brand">
-        {collapsed ? <button className="icon-btn" onClick={onToggle} title="Expand"><Logo size={22} mark /></button> : <Logo size={26} />}
+        {collapsed ? (fixed ? <span style={{ display: 'grid', placeItems: 'center', width: 34 }}><Logo size={22} mark /></span> : <button className="icon-btn" onClick={onToggle} title="Expand"><Logo size={22} mark /></button>) : <Logo size={26} />}
         {!collapsed && <button className="icon-btn" onClick={onToggle} title="Collapse sidebar"><PanelLeft size={18} strokeWidth={1} /></button>}
       </div>
       {!collapsed && <div className="side-label">WORKSPACE</div>}
