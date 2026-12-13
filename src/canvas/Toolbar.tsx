@@ -2,13 +2,15 @@ import { Undo2, Redo2, Minus, Plus, Scan, Hand, MousePointer2, Spline, MessageSq
 import { useReactFlow, useViewport } from '@xyflow/react';
 import { useApp } from '../store/app';
 import type { Mode } from '../store/app';
-import { FIT } from './CanvasPage';
+import { fitFor } from './CanvasPage';
+import { useBp } from '../shell/useBp';
 
 export function Toolbar({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
   const rf = useReactFlow();
   const { zoom } = useViewport();
   const s = useApp();
   const editing = mode === 'edition';
+  const bp = useBp();
   return (
     <>
       <div className="toolbar" style={{ left: 24 }}>
@@ -21,7 +23,7 @@ export function Toolbar({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => voi
           <span className="zoom">{Math.round(zoom * 100)} %</span>
           <button className="tool" onClick={() => rf.zoomIn()} title="Zoom in"><Plus size={17} strokeWidth={1} /></button>
           <span style={{ width: 1, height: 20, background: 'var(--line)', margin: '0 2px' }} />
-          <button className="tool" onClick={() => rf.fitView({ ...FIT, duration: 300 })} title="Fit to screen"><Scan size={17} strokeWidth={1} /></button>
+          <button className="tool" onClick={() => rf.fitView({ ...fitFor(bp), duration: 300 })} title="Fit to screen"><Scan size={17} strokeWidth={1} /></button>
         </div>
       </div>
       <div className="toolbar" style={{ left: '50%', transform: 'translateX(-50%)' }}>

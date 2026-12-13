@@ -25,7 +25,7 @@ interface State {
   toasts: Toast[];
   applying: boolean;
   applyError: string[] | null;
-  settings: { tz: string; theme?: 'light' | 'dark' | 'system'; telegram: { token: string; chatId: string; connected: boolean } };
+  settings: { tz: string; theme?: 'light' | 'dark' | 'system'; hideMobileHint?: boolean; telegram: { token: string; chatId: string; connected: boolean } };
   tool: 'pan' | 'select';
   locked: boolean;
   calendarOpen: boolean;

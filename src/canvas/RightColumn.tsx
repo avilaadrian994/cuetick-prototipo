@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, ChevronUp, Loader2 } from 'lucide-react';
 import { useApp } from '../store/app';
 import type { Change, Conflict } from '../store/logic';
@@ -9,8 +9,22 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
   const [insC, setInsC] = useState(false);
   const [ovC, setOvC] = useState(false);
   const showPill = s.mode === 'edition' && (changes.length > 0 || !!s.applyError);
+  const ref = useRef<HTMLDivElement>(null);
+  // Phone: tell the Danger Zone and the + button how tall the bottom sheet is. Landscape: how wide the side panel is.
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => {
+      const shell = document.querySelector('.shell');
+      const r = el.getBoundingClientRect();
+      root.style.setProperty('--sheet-h', shell?.classList.contains('bp-phone') ? `${Math.round(r.height)}px` : '0px');
+      root.style.setProperty('--panel-w', shell?.classList.contains('bp-land') ? `${Math.round(r.width)}px` : '0px');
+    });
+    ro.observe(el);
+    return () => { ro.disconnect(); root.style.setProperty('--sheet-h', '0px'); root.style.setProperty('--panel-w', '0px'); };
+  }, []);
   return (
-    <div className="right-col">
+    <div className="right-col" ref={ref}>
       {showPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
       {!s.dzOpen && (s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
     </div>

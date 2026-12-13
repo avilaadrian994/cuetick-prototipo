@@ -228,7 +228,7 @@ export default function Dashboard() {
             </div>
           ) : (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16, marginBottom: 16 }}>
+              <div className="kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16, marginBottom: 16 }}>
                 <Kpi l="Balance" v={n2(bal)} u={cur} />
                 <Kpi l="Equity" v={n2(eq)} u={cur} s={pctS((openPnl / bal) * 100)} tone="pos" />
                 <Kpi l="Open PnL" v={signed(openPnl)} u={cur} s="3 open positions" vt="pos" />
@@ -236,7 +236,7 @@ export default function Dashboard() {
                 <Kpi l="Profit Factor" v={gl > 0 ? (gp / gl).toFixed(2) : '-'} tip={<><b>How it is calculated</b>Gross profit divided by gross loss of closed trades.</>} tipRight />
                 <Kpi l="Max Drawdown" v={`−${n2(mdd)}`} u={cur} s={`−${mddPct.toFixed(2)} %`} vt="neg" tone="neg" tip={<><b>How it is calculated</b>Largest fall of the balance from a previous peak, in money and as a % of that peak.</>} tipRight />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1.45fr 1fr', gap: 16, marginBottom: 16 }}>
+              <div className="dash-2" style={{ display: 'grid', gridTemplateColumns: '1.45fr 1fr', gap: 16, marginBottom: 16 }}>
                 <div className="card" style={{ padding: '22px 20px 12px' }}>
                   <div style={{ fontWeight: 700, fontSize: 15 }}>Balance Curve</div>
                   <div className="help" style={{ marginBottom: 12 }}>Deposits and withdrawals are included.</div>

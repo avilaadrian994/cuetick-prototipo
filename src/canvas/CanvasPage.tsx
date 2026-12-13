@@ -20,6 +20,8 @@ import { RightColumn } from './RightColumn';
 import { CalendarDock } from './CalendarDock';
 import { Modal } from '../ui/Modal';
 import { KindIcon } from './icons';
+import { useBp } from '../shell/useBp';
+import { MobileControls, MobileIntro } from './Mobile';
 
 export default function CanvasPage() {
   return (
@@ -30,6 +32,12 @@ export default function CanvasPage() {
 }
 
 export const FIT = { padding: { top: '40px', left: '110px', right: '420px', bottom: '110px' }, maxZoom: 1 } as const;
+// Smaller screens: the panels sit at the bottom (tablet, phone) or the side (phone landscape).
+export const fitFor = (bp: string) =>
+  bp === 'tab' ? { padding: { top: '40px', left: '100px', right: '40px', bottom: '40%' }, maxZoom: 1 } as const
+  : bp === 'phone' ? { padding: { top: '70px', left: '16px', right: '16px', bottom: '55%' }, maxZoom: 1 } as const
+  : bp === 'land' ? { padding: { top: '56px', left: '72px', right: '320px', bottom: '16px' }, maxZoom: 1 } as const
+  : FIT;
 
 type MovePrompt = { accId: string; groupId: string | null; at?: { x: number; y: number }; blockers: string[] } | null;
 
@@ -37,6 +45,8 @@ function CanvasInner() {
   const s = useApp();
   const { mode, selection, connecting } = s;
   const editing = mode === 'edition';
+  const bp = useBp();
+  const small = bp === 'phone' || bp === 'land';
   const cfg = editing ? s.draft : s.applied;
   const rf = useReactFlow();
   const wrap = useRef<HTMLDivElement>(null);
@@ -175,7 +185,7 @@ function CanvasInner() {
   const [nodes, setNodes] = useState<Node[]>(derivedNodes);
   const inited = useNodesInitialized();
   const didFit = useRef(false);
-  useEffect(() => { if (inited && !didFit.current) { didFit.current = true; requestAnimationFrame(() => rf.fitView(FIT)); } }, [inited, rf]);
+  useEffect(() => { if (inited && !didFit.current) { didFit.current = true; requestAnimationFrame(() => rf.fitView(fitFor(bp))); } }, [inited, rf, bp]);
   useEffect(() => {
     setNodes((prev) => derivedNodes.map((n) => {
       const p = prev.find((x) => x.id === n.id);
@@ -303,9 +313,9 @@ function CanvasInner() {
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--c-d3dadd)" />
           </ReactFlow>
-          <Palette />
+          <Palette mobile={small} />
           <RightColumn changes={changes} conflicts={conflictList} />
-          <Toolbar mode={mode} onMode={switchMode} />
+          {small ? <MobileControls mode={mode} onMode={switchMode} /> : <Toolbar mode={mode} onMode={switchMode} />}
           {s.calendarOpen && <CalendarDock />}
           <Toasts />
         </div>
@@ -341,6 +351,7 @@ function CanvasInner() {
           </div>
         </Modal>
       )}
+      {small && <MobileIntro />}
       {delPrompt && <DeletePrompt id={delPrompt} onClose={() => setDelPrompt(null)} />}
       {modePrompt && (
         <Modal onClose={() => setModePrompt(false)}>
