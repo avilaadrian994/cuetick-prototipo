@@ -268,7 +268,7 @@ function CanvasInner() {
 
   return (
     <CanvasCtx.Provider value={ctx}>
-      <Topbar crumb="Canvas" sub={selName} right={
+      <Topbar crumb="Canvas" sub={selName} search right={
         <button className={`btn${s.calendarOpen ? ' dark' : ''}`} onClick={() => s.setCalendarOpen(!s.calendarOpen)}><CalendarDays size={16} strokeWidth={1} />Calendar</button>
       } />
       <div className="content">
