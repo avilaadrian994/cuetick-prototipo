@@ -4,7 +4,11 @@ import type { EdgeProps, ConnectionLineComponentProps } from '@xyflow/react';
 export type LinkData = { state: 'normal' | 'new' | 'removed' | 'conflict'; rel: boolean; dim: boolean };
 
 /** Bezier handle to handle with horizontal exit/entry (Figma edge rule). */
-export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selected }: EdgeProps & { data?: LinkData }) {
+/** Radius of the target dot: the link stops at its edge so the dot stays on top of the line. */
+export const dotR = (handleId?: string | null) => (handleId?.startsWith('g:') ? 10 : 6);
+
+export function LinkEdge({ id, sourceX, sourceY, targetX: tx, targetY, targetHandleId, data, selected }: EdgeProps & { data?: LinkData }) {
+  const targetX = tx - dotR(targetHandleId);
   const dx = Math.max(50, Math.abs(targetX - sourceX) / 2);
   const path = `M ${sourceX} ${sourceY} C ${sourceX + dx} ${sourceY}, ${targetX - dx} ${targetY}, ${targetX} ${targetY}`;
   const st = data?.state ?? 'normal';
@@ -32,7 +36,7 @@ export function SnapConnectionLine({ fromX, fromY, toX, toY, toNode, toHandle, c
   if (toNode && toHandle) {
     // While connecting, toHandle.x / y hold the center of the target hit area in flow coordinates.
     // Its dot sits on the left edge of that area.
-    x = toHandle.x - toHandle.width / 2;
+    x = toHandle.x - toHandle.width / 2 - dotR(toHandle.id);
     y = toHandle.y;
   }
   const dx = Math.max(50, Math.abs(x - fromX) / 2);
@@ -41,7 +45,6 @@ export function SnapConnectionLine({ fromX, fromY, toX, toY, toNode, toHandle, c
   return (
     <g>
       <path d={d} fill="none" stroke={stroke} strokeWidth={1.5} strokeLinecap="round" />
-      {toHandle && <circle cx={x} cy={y} r={4} fill={stroke} />}
     </g>
   );
 }
