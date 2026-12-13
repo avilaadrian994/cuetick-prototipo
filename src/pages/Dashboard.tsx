@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, CalendarDays, Wallet, Check, Tag, ListFilter, Search, Layers, Bot, Radio, Monitor, Copy, ArrowUp, Unplug, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, CalendarDays, Wallet, Check, Tag, ListFilter, Search, Layers, Bot, Radio, Monitor, Copy, ArrowUp, Unplug, X, RefreshCwOff } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
@@ -122,9 +122,20 @@ export default function Dashboard() {
   // reset on account change
   useEffect(() => { setPage(0); setOpenRow(null); setLive([]); setSeen(0); setDateF({ kind: 'all' }); setSymF(null); setOriginF({ kind: 'all' }); }, [sel]);
   // simulated live feed: a new instruction every 25 s; pending ones resolve after 12 s
+  // simulated sync failure: 40 s after opening (and every 3 min) sync fails for 20 s; data stays as of the last sync
+  const [syncFail, setSyncFail] = useState<Date | null>(null);
+  const failRef = useRef(false);
+  useEffect(() => {
+    setSyncFail(null); failRef.current = false;
+    let off: ReturnType<typeof setTimeout>;
+    const fail = () => { failRef.current = true; setSyncFail(new Date()); off = setTimeout(() => { failRef.current = false; setSyncFail(null); }, 20000); };
+    const first = setTimeout(fail, 40000);
+    const every = setInterval(fail, 180000);
+    return () => { clearTimeout(first); clearTimeout(off); clearInterval(every); };
+  }, [sel]);
   useEffect(() => {
     const r = rng(seedOf(sel) + 17); let i = 0;
-    const add = setInterval(() => { i++; setLive((l) => [makeTrade(r, new Date(), `${sel}-live${i}`, null, r() > 0.7 ? 'Pending' : 'Success'), ...l]); }, 25000);
+    const add = setInterval(() => { if (failRef.current) return; i++; setLive((l) => [makeTrade(r, new Date(), `${sel}-live${i}`, null, r() > 0.7 ? 'Pending' : 'Success'), ...l]); }, 25000);
     const resolve = setInterval(() => setLive((l) => l.map((t) => (t.exec === 'Pending' && Date.now() - t.at.getTime() > 12000 ? { ...t, exec: 'Success' } : t))), 4000);
     return () => { clearInterval(add); clearInterval(resolve); };
   }, [sel]);
@@ -330,6 +341,17 @@ export default function Dashboard() {
           )}
         </div>
         <Toasts />
+        {syncFail && acc && (
+          <div className="toasts" style={{ top: 24 }}>
+            <div className="toast warning" role="status">
+              <RefreshCwOff size={18} strokeWidth={1.5} style={{ color: 'var(--amber)', flexShrink: 0, marginTop: 1 }} />
+              <div style={{ flex: 1 }}>
+                <div className="t">Couldn't sync {acc.name}</div>
+                <div className="d">Showing data from {syncFail.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}. CueTick keeps retrying on its own.</div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </>
   );
