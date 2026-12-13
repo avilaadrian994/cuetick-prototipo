@@ -11,7 +11,7 @@ export function AuthFrame({ children, note }: { children: React.ReactNode; note?
   return (
     <div className="auth">
       <Plexus />
-      <Logo size={26} />
+      <Logo size={30} />
       <div className="acard">{children}</div>
       <div className="foot">CueTick · Access by invitation</div>
       {note && <div className="proto-note">{note}</div>}

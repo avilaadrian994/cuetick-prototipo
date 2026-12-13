@@ -13,7 +13,7 @@ export function Sidebar({ collapsed, onToggle, fixed }: { collapsed: boolean; on
   return (
     <aside className="sidebar" style={collapsed ? { padding: '22px 12px 20px' } : undefined}>
       <div className="brand">
-        {collapsed ? (fixed ? <span style={{ display: 'grid', placeItems: 'center', width: 34 }}><Logo size={22} mark /></span> : <button className="icon-btn" onClick={onToggle} title="Expand"><Logo size={22} mark /></button>) : <Logo size={26} />}
+        {collapsed ? (fixed ? <span style={{ display: 'grid', placeItems: 'center', width: 34 }}><Logo size={26} mark /></span> : <button className="icon-btn" onClick={onToggle} title="Expand"><Logo size={26} mark /></button>) : <Logo size={28} />}
         {!collapsed && <button className="icon-btn" onClick={onToggle} title="Collapse sidebar"><PanelLeft size={18} strokeWidth={1} /></button>}
       </div>
       {!collapsed && <div className="side-label">WORKSPACE</div>}
