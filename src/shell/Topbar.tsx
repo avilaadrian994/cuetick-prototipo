@@ -4,7 +4,7 @@ import { Bell, Search } from 'lucide-react';
 import { SearchPalette } from './SearchPalette';
 import { Notifications } from './Notifications';
 
-export function Topbar({ crumb, sub, right }: { crumb: string; sub?: string; right?: ReactNode }) {
+export function Topbar({ crumb, sub, right, search: withSearch }: { crumb: string; sub?: string; right?: ReactNode; search?: boolean }) {
   const [search, setSearch] = useState(false);
   const [bell, setBell] = useState(false);
   return (
@@ -13,7 +13,7 @@ export function Topbar({ crumb, sub, right }: { crumb: string; sub?: string; rig
       <div style={{ flex: 1 }} />
       {right}
       {right && <div style={{ width: 1, height: 22, background: 'var(--line)' }} />}
-      <button className="icon-btn" onClick={() => setSearch(true)} title="Search (Ctrl K)"><Search size={18} strokeWidth={1} /></button>
+      {withSearch && <button className="icon-btn" onClick={() => setSearch(true)} title="Search (Ctrl K)"><Search size={18} strokeWidth={1} /></button>}
       <div style={{ position: 'relative' }}>
         <button className={`icon-btn${bell ? ' on' : ''}`} onClick={() => setBell(!bell)} title="Notifications"><Bell size={18} strokeWidth={1} /></button>
         {bell && <Notifications onClose={() => setBell(false)} />}

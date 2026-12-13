@@ -4,6 +4,7 @@ import { Sidebar } from './Sidebar';
 import { DangerZone } from './DangerZone';
 import { useApp } from '../store/app';
 import { LockScreen } from '../auth/LockScreen';
+import { TourOverlay } from './Tour';
 
 const IDLE_MS = 15 * 60_000;
 
@@ -25,6 +26,7 @@ export function Layout() {
         <Outlet />
         <DangerZone />
       </main>
+      <TourOverlay />
       {status === 'locked' && <LockScreen />}
     </div>
   );
