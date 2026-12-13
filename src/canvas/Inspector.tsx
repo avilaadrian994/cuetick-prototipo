@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Copy, Plus, Trash2, X, Upload, Loader2, Check } from 'lucide-react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useApp } from '../store/app';
 import { accountsOf, autoPlatform, groupPlatform, kindLabel, money, reachedAccounts, splitKey, targetName, targetPlatform } from '../store/logic';
 import type { Account, Automation, CalendarRule, Config, Group, Link } from '../data/types';
@@ -61,7 +61,7 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
   if (!body) return null;
   return (
     <div className={`inspector${collapsed ? ' collapsed' : ''}`} key={sel.id} style={{ position: 'relative' }}>
-      <button className="icon-btn collapse-btn" style={{ position: 'absolute', right: 14, top: 14 }} aria-label={collapsed ? 'Expand' : 'Collapse'} title={collapsed ? 'Expand' : 'Collapse'} onClick={onToggle}>{collapsed ? <ChevronRight size={20} strokeWidth={1.25} /> : <ChevronDown size={20} strokeWidth={1.25} />}</button>
+      <button className="icon-btn collapse-btn" style={{ position: 'absolute', right: 14, top: 14 }} aria-label={collapsed ? 'Expand' : 'Collapse'} title={collapsed ? 'Expand' : 'Collapse'} onClick={onToggle}>{collapsed ? <ChevronDown size={20} strokeWidth={1.25} /> : <ChevronUp size={20} strokeWidth={1.25} />}</button>
       <button className="icon-btn" style={{ position: 'absolute', right: 12, top: 12, width: 26, height: 26, display: 'none' }} onClick={() => s.select(null)}><X size={15} /></button>
       {body}
       {editing && !collapsed && sel.kind === 'node' && (

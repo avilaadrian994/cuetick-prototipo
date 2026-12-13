@@ -109,7 +109,7 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
         </div>
         {accounts.length > 0 && <span className={`pill-tag ${pct >= 0 ? 'green' : 'red'}`}>{pct >= 0 ? '+' : ''}{pct.toFixed(2)} %</span>}
         <button className="icon-btn nodrag" style={{ width: 26, height: 26 }} onClick={(e) => { e.stopPropagation(); edit((d) => { const x = d.groups.find((y) => y.id === g.id)!; x.collapsed = !x.collapsed; }); }} title={g.collapsed ? 'Expand' : 'Collapse'}>
-          <ChevronDown size={16} strokeWidth={1} style={{ transform: g.collapsed ? 'rotate(-90deg)' : undefined }} />
+          <ChevronDown size={16} strokeWidth={1} style={{ transform: g.collapsed ? undefined : 'rotate(180deg)' }} />
         </button>
         {lt && !lt.ok && <span className="hint-lbl bad" style={{ left: '100%', marginLeft: 22 }}>{lt.reason}</span>}
         {lt && lt.ok && <span className="hint-lbl ok" style={{ left: '100%', marginLeft: 22 }}>Link group (includes future members)</span>}

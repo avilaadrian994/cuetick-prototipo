@@ -72,7 +72,7 @@ function Overview({ collapsed, onToggle }: { collapsed: boolean; onToggle: () =>
     <div className={`overview${collapsed ? ' collapsed' : ''}`}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: collapsed ? '0 0 0 2px' : '0 0 12px 2px' }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>Overview</div>
-        <button className="icon-btn collapse-btn" aria-label={collapsed ? 'Expand' : 'Collapse'} title={collapsed ? 'Expand' : 'Collapse'} onClick={onToggle}>{collapsed ? <ChevronRight size={20} strokeWidth={1.25} /> : <ChevronDown size={20} strokeWidth={1.25} />}</button>
+        <button className="icon-btn collapse-btn" aria-label={collapsed ? 'Expand' : 'Collapse'} title={collapsed ? 'Expand' : 'Collapse'} onClick={onToggle}>{collapsed ? <ChevronDown size={20} strokeWidth={1.25} /> : <ChevronUp size={20} strokeWidth={1.25} />}</button>
       </div>
       {!collapsed && <div className="grid">
         <div className="cell"><div className="l">Groups</div><div className="v">{cfg.groups.length}</div></div>
