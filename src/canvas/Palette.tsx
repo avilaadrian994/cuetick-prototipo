@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { useReactFlow } from '@xyflow/react';
 import { useApp } from '../store/app';
@@ -15,7 +15,7 @@ const rows: { k: AutoKind | 'group' | 'account'; label: string; d: string }[] = 
 export function Palette({ mobile }: { mobile?: boolean }) {
   const [open, setOpen] = useState(false);
   const [hov, setHov] = useState<string | null>(null);
-  const [addAcc, setAddAcc] = useState(false);
+  const [addAcc, setAddAcc] = useState<false | { x: number; y: number }>(false);
   const rf = useReactFlow();
   const s = useApp();
   const editing = s.mode === 'edition';
@@ -25,14 +25,31 @@ export function Palette({ mobile }: { mobile?: boolean }) {
     const p = rf.screenToFlowPosition({ x: r.left + r.width * 0.42, y: r.top + r.height * 0.4 });
     return { x: p.x + (Math.random() * 40 - 20), y: p.y + (Math.random() * 40 - 20) };
   };
-  const add = (k: (typeof rows)[number]['k']) => {
+  const add = (k: (typeof rows)[number]['k'], at?: { x: number; y: number }) => {
     if (!editing) return;
     setOpen(false);
-    if (k === 'account') { setAddAcc(true); return; }
-    if (k === 'group') s.addGroup(center());
-    else s.addAutomation(k, center());
+    const p = at ?? center();
+    if (k === 'account') { setAddAcc(p); return; }
+    const id = k === 'group' ? s.addGroup(p) : s.addAutomation(k, p);
+    s.select({ kind: 'node', id });
     s.toast({ tone: 'info', title: `New ${rows.find((r) => r.k === k)!.label.toLowerCase().replace(/s$/, '')} added to the draft`, detail: 'Name it in the panel on the right and link it from its handle.' });
   };
+  // Drag a row from the palette and drop it on the canvas (the + button keeps working).
+  useEffect(() => {
+    const el = document.querySelector('.cv') as HTMLElement | null;
+    if (!el || mobile) return;
+    const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes('application/x-cuetick-kind')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } };
+    const drop = (e: DragEvent) => {
+      const k = e.dataTransfer?.getData('application/x-cuetick-kind') as (typeof rows)[number]['k'] | '';
+      if (!k) return;
+      e.preventDefault();
+      const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      add(k, { x: p.x - 100, y: p.y - 30 });
+    };
+    el.addEventListener('dragover', over);
+    el.addEventListener('drop', drop);
+    return () => { el.removeEventListener('dragover', over); el.removeEventListener('drop', drop); };
+  });
   if (mobile) return (
     <>
       {editing && <button className="fab" aria-label="Add element" onClick={() => setOpen(true)}><Plus size={22} strokeWidth={1.5} /></button>}
@@ -51,7 +68,7 @@ export function Palette({ mobile }: { mobile?: boolean }) {
           </div>
         </div>
       )}
-      {addAcc && <AddAccountModal onClose={() => setAddAcc(false)} at={center()} />}
+      {addAcc && <AddAccountModal onClose={() => setAddAcc(false)} at={addAcc} />}
     </>
   );
   return (
@@ -62,7 +79,10 @@ export function Palette({ mobile }: { mobile?: boolean }) {
       {open && (
         <div className="over">
           {rows.map((r) => (
-            <div key={r.k} className={`prow${hov === r.k ? ' hov' : ''}`} onMouseEnter={() => setHov(r.k)}>
+            <div key={r.k} className={`prow${hov === r.k ? ' hov' : ''}${editing ? ' drag' : ''}`} onMouseEnter={() => setHov(r.k)}
+              draggable={editing} title={editing ? `Drag to the canvas or press + to add ${r.label.toLowerCase()}` : undefined}
+              onDragStart={(e) => { e.dataTransfer.setData('application/x-cuetick-kind', r.k); e.dataTransfer.effectAllowed = 'copy'; }}
+              onDragEnd={() => { setOpen(false); setHov(null); }}>
               <KindIcon kind={r.k} size={18} sw={hov === r.k ? 1.5 : 1} />
               {r.label}
               {hov === r.k && (
@@ -75,7 +95,7 @@ export function Palette({ mobile }: { mobile?: boolean }) {
           {!editing && <div className="help" style={{ padding: '4px 10px 6px' }}>Switch to Edition to add elements.</div>}
         </div>
       )}
-      {addAcc && <AddAccountModal onClose={() => setAddAcc(false)} at={center()} />}
+      {addAcc && <AddAccountModal onClose={() => setAddAcc(false)} at={addAcc} />}
     </div>
   );
 }

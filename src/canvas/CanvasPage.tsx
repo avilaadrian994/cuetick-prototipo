@@ -10,7 +10,7 @@ import type { Validity } from '../store/logic';
 import { CanvasCtx } from './ctx';
 import type { CanvasCtxValue } from './ctx';
 import { nodeTypes } from './nodes';
-import { edgeTypes } from './edges';
+import { edgeTypes, SnapConnectionLine } from './edges';
 import type { LinkData } from './edges';
 import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
@@ -299,8 +299,8 @@ function CanvasInner() {
             onConnect={onConnect} onConnectStart={onConnectStart} onConnectEnd={onConnectEnd}
             isValidConnection={isValidConnection}
             connectionLineType={ConnectionLineType.Bezier}
-            connectionLineStyle={{ stroke: 'var(--c-1f9d55)', strokeWidth: 1.5 }}
-            connectionRadius={36}
+            connectionLineComponent={SnapConnectionLine}
+            connectionRadius={48}
             nodesDraggable={!s.locked}
             nodesConnectable={editing}
             panOnDrag={s.tool === 'pan' ? true : [1, 2]}

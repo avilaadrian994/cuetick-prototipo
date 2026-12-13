@@ -175,3 +175,4 @@
 .bp-land .m-intro .m-ic { display: none; }
 .bp-land .cal-dock { left: 8px; right: 8px; bottom: 8px; height: calc(100dvh - 48px - 16px); }
 .bp-tab .toolbar[style*="50%"] { left: auto !important; right: 76px; transform: none !important; }
+.palette .prow.drag { cursor: grab; } .palette .prow.drag:active { cursor: grabbing; }

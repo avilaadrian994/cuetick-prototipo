@@ -1,5 +1,5 @@
 import { BaseEdge } from '@xyflow/react';
-import type { EdgeProps } from '@xyflow/react';
+import type { EdgeProps, ConnectionLineComponentProps } from '@xyflow/react';
 
 export type LinkData = { state: 'normal' | 'new' | 'removed' | 'conflict'; rel: boolean; dim: boolean };
 
@@ -22,3 +22,26 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
 }
 
 export const edgeTypes = { link: LinkEdge };
+
+/**
+ * Connection line while dragging a link. When a target is in reach it snaps to that target's
+ * dot (left edge, vertical center of its hit area), not to the center of the card or row.
+ */
+export function SnapConnectionLine({ fromX, fromY, toX, toY, toNode, toHandle, connectionStatus }: ConnectionLineComponentProps) {
+  let x = toX, y = toY;
+  if (toNode && toHandle) {
+    // While connecting, toHandle.x / y hold the center of the target hit area in flow coordinates.
+    // Its dot sits on the left edge of that area.
+    x = toHandle.x - toHandle.width / 2;
+    y = toHandle.y;
+  }
+  const dx = Math.max(50, Math.abs(x - fromX) / 2);
+  const d = `M ${fromX} ${fromY} C ${fromX + dx} ${fromY}, ${x - dx} ${y}, ${x} ${y}`;
+  const stroke = connectionStatus === 'invalid' ? 'var(--c-d14343)' : 'var(--c-1f9d55)';
+  return (
+    <g>
+      <path d={d} fill="none" stroke={stroke} strokeWidth={1.5} strokeLinecap="round" />
+      {toHandle && <circle cx={x} cy={y} r={4} fill={stroke} />}
+    </g>
+  );
+}
