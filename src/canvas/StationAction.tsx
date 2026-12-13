@@ -87,7 +87,7 @@ export function StationAction({ a, cfg, enabled }: { a: Automation; cfg: Config;
           </Sec>
           <div className="row" style={{ gap: 8, marginTop: 16 }}>
             <button className="btn" style={{ flex: 1, height: 40, background: '#E8F3FB', borderColor: '#BFD9EC', color: '#1D5E8C' }} disabled={!!sending || !accs.length || !(Number(vol) > 0)} onClick={() => go('Buy')}>{sending === 'Buy' ? <Loader2 size={14} className="spin" /> : null}Buy</button>
-            <button className="btn" style={{ flex: 1, height: 40, background: '#F6EAF6', borderColor: '#E3C6E3', color: '#7D2E7D' }} disabled={!!sending || !accs.length || !(Number(vol) > 0)} onClick={() => go('Sell')}>{sending === 'Sell' ? <Loader2 size={14} className="spin" /> : null}Sell</button>
+            <button className="btn" style={{ flex: 1, height: 40, background: '#FFFFFF', borderColor: '#D7DCDF', color: '#0F1214' }} disabled={!!sending || !accs.length || !(Number(vol) > 0)} onClick={() => go('Sell')}>{sending === 'Sell' ? <Loader2 size={14} className="spin" /> : null}Sell</button>
           </div>
         </>
       ) : (

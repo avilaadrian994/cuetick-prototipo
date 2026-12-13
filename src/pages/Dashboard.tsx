@@ -277,8 +277,8 @@ export default function Dashboard() {
                           const k = d.toDateString();
                           const isToday = sameDay(d, END);
                           return (
-                            <button key={k} onClick={() => v && setDateF(dayPicked === k ? { kind: 'all' } : { kind: 'day', day: k })} style={{ height: 62, borderRadius: 6, border: dayPicked === k || isToday ? '1.5px solid var(--text)' : '1px solid var(--line)', background: !inM ? '#fff' : v > 0 ? '#EAF6EF' : v < 0 ? '#FBEDED' : 'var(--soft)', textAlign: 'left', padding: '4px 5px', opacity: inM ? 1 : 0.45, cursor: v ? 'pointer' : 'default' }}>
-                              <div style={{ fontSize: 10.5, color: 'var(--text2)' }}>{d.getDate()}</div>
+                            <button key={k} onClick={() => v && setDateF(dayPicked === k ? { kind: 'all' } : { kind: 'day', day: k })} style={{ height: 62, borderRadius: 6, border: dayPicked === k ? '1.5px solid var(--text)' : '1px solid var(--line)', boxShadow: dayPicked === k ? '0 4px 10px rgba(55,73,79,.05), 0 18px 18px rgba(55,73,79,.04), 0 40px 24px rgba(55,73,79,.03)' : 'none', position: 'relative', zIndex: dayPicked === k ? 1 : 0, background: !inM ? '#fff' : v > 0 ? '#EAF6EF' : v < 0 ? '#FBEDED' : 'var(--soft)', textAlign: 'left', padding: '4px 5px', opacity: inM ? 1 : 0.45, cursor: v ? 'pointer' : 'default' }}>
+                              {isToday ? <div style={{ fontSize: 10.5, fontWeight: 700, color: '#FFFFFF', background: v > 0 ? '#1F7A45' : v < 0 ? '#B42318' : '#0F1214', width: 18, height: 18, borderRadius: 9, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', margin: '-1px 0 -1px -3px' }} title="Today">{d.getDate()}</div> : <div style={{ fontSize: 10.5, color: 'var(--text2)' }}>{d.getDate()}</div>}
                               {v !== 0 && <><div className={v > 0 ? 'pos' : 'neg'} style={{ fontWeight: 500, fontSize: 11 }}>{signed(v, 0)}</div><div className={v > 0 ? 'pos' : 'neg'} style={{ fontSize: 9.5 }}>{pctS(pct)}</div></>}
                             </button>
                           );

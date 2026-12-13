@@ -16,7 +16,7 @@ export function LinkEdge({ id, sourceX, sourceY, targetX, targetY, data, selecte
   if (st === 'conflict') stroke = '#FF5C6C';
   return (
     <>
-      <BaseEdge id={id} path={path} style={{ stroke, strokeWidth: selected ? 2 : 1.5, strokeDasharray: dash, opacity: data?.dim ? 0.25 : st === 'removed' ? 0.55 : 1, transition: 'opacity .15s' }} />
+      <BaseEdge id={id} path={path} style={{ stroke, strokeWidth: selected ? 2 : 1.5, strokeDasharray: dash, strokeLinecap: 'round', opacity: data?.dim ? 0.25 : st === 'removed' ? 0.55 : 1, transition: 'opacity .15s' }} />
     </>
   );
 }

@@ -110,7 +110,7 @@ a { color: var(--cyan-d); }
 .tbl th { text-align: left; font-size: 11px; letter-spacing: .06em; color: var(--text2); font-weight: 700; padding: 10px 12px; background: var(--soft2); }
 .tbl td { padding: 12px; border-bottom: 1px solid var(--line); }
 .tag-buy, .tag-sell { font-size: 11.5px; padding: 2px 7px; border-radius: 5px; }
-.tag-buy { background: #E8F3FB; color: #1D5E8C; } .tag-sell { background: #F6EAF6; color: #7D2E7D; }
+.tag-buy { background: #E8F3FB; color: #1D5E8C; } .tag-sell { background: #EEF0F1; color: #2F3A3E; }
 .pos { color: var(--green-d); } .neg { color: var(--red-d); }
 .menu { position: absolute; background: #fff; border-radius: 12px; box-shadow: var(--shadow-float), 0 0 0 1px var(--line); padding: 6px; z-index: 80; min-width: 220px; }
 .menu button, .menu .mi { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 8px 10px; border-radius: 8px; font-size: 13px; text-align: left; }
@@ -148,7 +148,7 @@ a { color: var(--cyan-d); }
 .tbl.trades tr.open td { background: #F6F8F9; border-bottom: 0; }
 .tbl.trades tr.detail td { background: #F6F8F9; height: auto; padding: 4px 16px 16px; }
 .trade-tag { font-size: 13px; font-weight: 500; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
-.trade-tag.buy { background: #E7F0F7; color: #1F5F8B; } .trade-tag.sell { background: #FAEAF3; color: #A2306F; } .trade-tag.other { background: #EEF0F1; color: #4A5559; }
+.trade-tag.buy { background: #E7F0F7; color: #1F5F8B; } .trade-tag.sell { background: #EEF0F1; color: #2F3A3E; } .trade-tag.other { background: #EEF0F1; color: #4A5559; }
 .exec { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px 4px 10px; font-size: 13px; font-weight: 500; cursor: pointer; }
 .exec .d { width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
 .exec.success { background: #E7F4EC; color: #1F7A45; } .exec.pending { background: #E6F0F8; color: #1F5F8B; } .exec.blocked { background: #FBF1E1; color: #8F5500; } .exec.failed { background: #FBE9E9; color: #B42318; } .exec.skipped { background: #EEF0F1; color: #5B6669; }
