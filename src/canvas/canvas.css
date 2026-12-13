@@ -7,27 +7,27 @@
 .cv .react-flow__node.dragging { cursor: grabbing; }
 
 /* automation node */
-.an { width: 228px; height: 76px; border-radius: 40px; background: var(--c-ffffff); border: 1px solid var(--line); box-shadow: var(--shadow-card); display: flex; align-items: center; gap: 12px; padding: 0 22px 0 8px; position: relative; transition: opacity .15s, border-color .15s, box-shadow .15s; }
+.an { width: 228px; height: 80px; border-radius: 40px; background: var(--c-ffffff); border: 1.5px solid var(--line); box-shadow: var(--shadow-card); display: flex; align-items: center; gap: 12px; padding: 0 22px 0 8px; position: relative; transition: opacity .15s, border-color .15s, box-shadow .15s; }
 .an .ic { width: 58px; height: 58px; border-radius: 50%; border: 1.5px solid var(--c-c9d2d5); display: grid; place-items: center; flex: none; background: var(--c-ffffff); color: var(--text); }
 .an.on .ic { border-color: var(--green); }
 .an.failed .ic { border-color: var(--red); }
 .an .k { font-size: 10.5px; letter-spacing: .1em; color: var(--c-4f585d); font-weight: 500; text-transform: uppercase; }
 .an .n { font-size: 13.5px; font-weight: 500; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
-.sel > .an, .an.sel { border-color: var(--edge-sel); box-shadow: var(--shadow-float); }
+.sel > .an, .an.sel { border-color: var(--edge-sel); border-width: 1.5px; box-shadow: var(--shadow-float); }
 .an.rel { border-color: var(--edge-sel); }
 .dim { opacity: .35; }
 .dim4 { opacity: .4; }
 .pending { outline: 1.5px dashed var(--amber); outline-offset: 3px; }
 .conflict { border-color: var(--c-ff5c6c) !important; background: var(--c-fff8f8); }
 
-.h-src.react-flow__handle { width: 18px; height: 18px; background: var(--handle); border: 1.5px solid var(--c-8fd9ae); right: -9px; }
+.h-src.react-flow__handle { width: 20px; height: 20px; background: var(--handle); border: 1.5px solid var(--c-cad5d9); right: 0; }
 .an:not(.on) .h-src.react-flow__handle { background: var(--c-ffffff); border-color: var(--c-c9d2d5); }
 .an.sel .h-src.react-flow__handle, .an.rel .h-src.react-flow__handle { border-color: var(--edge-sel); }
 .cv.editing .h-src.react-flow__handle { cursor: crosshair; }
 .cv.editing .h-src.react-flow__handle:hover { transform: translate(50%, -50%) scale(1.15); }
 
 /* group + account */
-.gn { width: 332px; background: var(--c-ffffff); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-card); padding: 0 12px 12px; position: relative; transition: opacity .15s, border-color .15s; }
+.gn { width: 332px; background: var(--c-ffffff); border: 1.5px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-card); padding: 0 12px 12px; position: relative; transition: opacity .15s, border-color .15s; }
 .gn.sel { border-color: var(--edge-sel); box-shadow: var(--shadow-float); }
 .gn .hd { display: flex; align-items: center; gap: 10px; height: 64px; position: relative; padding-left: 10px; }
 .gn .gic { width: 34px; height: 34px; border-radius: 8px; background: var(--soft2); display: grid; place-items: center; flex: none; }
@@ -44,15 +44,15 @@
 .ar.editable { cursor: grab; }
 .empty-rows { border: 1px dashed var(--line2); border-radius: 8px; font-size: 12px; color: var(--muted); padding: 14px; text-align: center; }
 
-.sn { width: 332px; height: 70px; background: var(--c-ffffff); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-card); display: flex; align-items: center; gap: 12px; padding: 0 16px 0 16px; position: relative; transition: opacity .15s, border-color .15s; }
+.sn { width: 332px; height: 70px; background: var(--c-ffffff); border: 1.5px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-card); display: flex; align-items: center; gap: 12px; padding: 0 16px 0 16px; position: relative; transition: opacity .15s, border-color .15s; }
 .sn.sel { border-color: var(--edge-sel); box-shadow: var(--shadow-float); }
 .sn.rel { border-color: var(--edge-sel); }
 
 /* visual dot for target handles */
-.tdot { position: absolute; left: -6px; top: 50%; width: 11px; height: 11px; margin-top: -5.5px; border-radius: 50%; background: var(--handle); border: 1px solid var(--c-8fd9ae); pointer-events: none; z-index: 2; }
+.tdot { position: absolute; left: -6px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--handle); border: 1px solid var(--c-cad5d9); pointer-events: none; z-index: 2; }
 .tdot.off { background: var(--c-ffffff); border-color: var(--c-c3cdd1); }
 .tdot.rec { background: var(--c-fce9c8); border-color: var(--amber); }
-.tdot.big { width: 18px; height: 18px; margin-top: -9px; left: -9px; background: var(--c-ffffff); border: 1.5px solid var(--c-c3cdd1); }
+.tdot.big { width: 20px; height: 20px; margin-top: -10px; left: -10px; background: var(--c-ffffff); border: 1.5px solid var(--c-c3cdd1); }
 .rel > .tdot, .sel > .tdot, .rel > .hd > .tdot, .sel > .hd > .tdot { border-color: var(--edge-sel); }
 
 /* invisible hit-area handles (whole row/header/card) */
