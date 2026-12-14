@@ -263,3 +263,8 @@
 .pal-ghost .k { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 500; color: var(--c-4f585d); }
 .pal-ghost .n { font-size: 13.5px; font-weight: 500; color: var(--text); white-space: nowrap; }
 body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-select: none; }
+
+/* Soft alignment guides while dragging */
+.snap-guide { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 1000; background: var(--cyan-d); opacity: .55; }
+.snap-guide.v { width: 1px; margin-left: -0.5px; }
+.snap-guide.h { height: 1px; margin-top: -0.5px; }
