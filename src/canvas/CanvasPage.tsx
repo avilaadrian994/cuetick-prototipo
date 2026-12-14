@@ -186,8 +186,8 @@ function CanvasInner() {
   const [nodes, setNodes] = useState<Node[]>(derivedNodes);
   const inited = useNodesInitialized();
   const didFit = useRef(false);
-  // Mouse wheel over the floating panels, toolbar or comment pins moves the canvas too (as in Figma),
-  // unless the pointer is over a list that can still scroll that way. Ctrl or Cmd + wheel zooms.
+  // Mouse wheel zooms around the pointer (as in Figma), also over the floating panels, toolbar or comment pins,
+  // unless the pointer is over a list that can still scroll that way.
   useEffect(() => {
     const el = wrap.current; if (!el || small) return;
     const onWheel = (e: WheelEvent) => {
@@ -205,12 +205,12 @@ function CanvasInner() {
       }
       e.preventDefault();
       const vp = rf.getViewport();
-      if (e.ctrlKey || e.metaKey) {
+      {
         const box = el.getBoundingClientRect();
         const px = e.clientX - box.left, py = e.clientY - box.top;
-        const zoom = Math.min(2, Math.max(0.3, vp.zoom * Math.pow(2, -dy * 0.01)));
+        const zoom = Math.min(2, Math.max(0.3, vp.zoom * Math.pow(2, -dy * 0.002)));
         rf.setViewport({ zoom, x: px - ((px - vp.x) * zoom) / vp.zoom, y: py - ((py - vp.y) * zoom) / vp.zoom });
-      } else rf.setViewport({ ...vp, x: vp.x - dx, y: vp.y - dy });
+      }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
@@ -358,7 +358,8 @@ function CanvasInner() {
             selectionOnDrag={s.tool === 'select' && !small}
             elementsSelectable={s.tool !== 'comment'}
             selectionMode={SelectionMode.Partial}
-            panOnScroll={!small}
+            panOnScroll={false}
+            zoomOnScroll
             panActivationKeyCode="Space"
             multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
             elevateEdgesOnSelect
