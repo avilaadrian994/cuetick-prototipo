@@ -53,7 +53,7 @@ function CanvasInner() {
   const wrap = useRef<HTMLDivElement>(null);
   const [accDrag, setAccDrag] = useState<{ accId: string; over: string | null; x: number; y: number } | null>(null);
   const [movePrompt, setMovePrompt] = useState<MovePrompt>(null);
-  const [delPrompt, setDelPrompt] = useState<string | null>(null);
+  const [delPrompt, setDelPrompt] = useState<{ ids: string[]; links: string[] } | null>(null);
   const [modePrompt, setModePrompt] = useState(false);
 
   const changes = useMemo(() => diff(s.applied, s.draft), [s.applied, s.draft]);
@@ -291,8 +291,13 @@ function CanvasInner() {
       if (e.key === 'Escape') { st.select(null); setNodes((nds) => nds.map((n) => (n.selected ? { ...n, selected: false } : n))); }
       if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'v') st.setTool('select');
       if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'h') st.setTool('pan');
-      if ((e.key === 'Delete' || e.key === 'Backspace') && st.mode === 'edition' && st.selection) {
-        if (st.selection.kind === 'edge') st.removeLink(st.selection.id); else setDelPrompt(st.selection.id);
+      if ((e.key === 'Delete' || e.key === 'Backspace') && st.mode === 'edition') {
+        // Several elements selected (box or Shift-click): one warning for all of them.
+        const ids = rf.getNodes().filter((n) => n.selected).map((n) => n.id);
+        const links = rf.getEdges().filter((x) => x.selected && !x.id.startsWith('rm-')).map((x) => x.id);
+        if (ids.length + links.length > 1) { e.preventDefault(); setDelPrompt({ ids, links }); return; }
+        if (!st.selection) return;
+        if (st.selection.kind === 'edge') st.removeLink(st.selection.id); else setDelPrompt({ ids: [st.selection.id], links: [] });
       }
     };
     window.addEventListener('keydown', k);
@@ -407,7 +412,7 @@ function CanvasInner() {
         </Modal>
       )}
       {small && <MobileIntro />}
-      {delPrompt && <DeletePrompt id={delPrompt} onClose={() => setDelPrompt(null)} />}
+      {delPrompt && <DeletePrompt ids={delPrompt.ids} links={delPrompt.links} onClose={() => setDelPrompt(null)} />}
       {modePrompt && (
         <Modal onClose={() => setModePrompt(false)}>
           <h3>Switch to Action with {changes.length} unapplied change{changes.length === 1 ? '' : 's'}?</h3>
@@ -423,26 +428,39 @@ function CanvasInner() {
   );
 }
 
-export function DeletePrompt({ id, onClose }: { id: string; onClose: () => void }) {
+export function DeletePrompt({ ids, links: linkIds = [], onClose }: { ids: string[]; links?: string[]; onClose: () => void }) {
   const s = useApp();
   const d = s.draft;
-  const g = d.groups.find((x) => x.id === id);
-  const a = d.accounts.find((x) => x.id === id);
-  const au = d.automations.find((x) => x.id === id);
-  const name = g?.name ?? a?.name ?? au?.name;
-  const links = d.links.filter((l) => l.source === id || l.target === `a:${id}` || l.target === `g:${id}`).length;
-  const members = g ? d.accounts.filter((x) => x.groupId === id).length : 0;
+  const items = ids.map((id) => {
+    const g = d.groups.find((x) => x.id === id);
+    const a = d.accounts.find((x) => x.id === id);
+    const au = d.automations.find((x) => x.id === id);
+    return { id, name: g?.name ?? a?.name ?? au?.name ?? id, group: !!g };
+  });
+  const gone = new Set(ids);
+  // Every link that disappears: the selected ones plus those attached to a removed element.
+  const links = d.links.filter((l) => linkIds.includes(l.id) || gone.has(l.source) || [...gone].some((id) => l.target === `a:${id}` || l.target === `g:${id}`)).length;
+  const members = d.accounts.filter((x) => x.groupId && gone.has(x.groupId) && !gone.has(x.id)).length;
+  const single = items.length === 1 && !linkIds.length;
+  const total = items.length + (items.length ? 0 : linkIds.length);
+  const title = single ? `Remove «${items[0].name}»?` : items.length ? `Remove ${items.length} elements?` : `Remove ${linkIds.length} links?`;
   return (
     <Modal onClose={onClose}>
-      <h3>Remove «{name}»?</h3>
+      <h3>{title}</h3>
+      {!single && items.length > 0 && (
+        <ul className="del-list">
+          {items.slice(0, 5).map((x) => <li key={x.id}>{x.name}</li>)}
+          {items.length > 5 && <li className="more">and {items.length - 5} more</li>}
+        </ul>
+      )}
       <p className="sub">
-        {g && `Its ${members} account${members === 1 ? '' : 's'} stay on the canvas outside any group. `}
+        {members > 0 && `${members} account${members === 1 ? '' : 's'} from the removed group${items.filter((x) => x.group).length === 1 ? '' : 's'} stay on the canvas outside any group. `}
         {links > 0 && `${links} link${links === 1 ? '' : 's'} will be removed. `}
         The removal stays in the draft until you press Apply.
       </p>
       <div className="actions">
         <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn solid-red" onClick={() => { s.removeElement(id); onClose(); }}>Remove</button>
+        <button className="btn solid-red" autoFocus onClick={() => { s.removeElements(ids, linkIds); onClose(); s.toast({ tone: 'info', title: single ? `«${items[0].name}» removed from the draft` : `${total} ${items.length ? 'elements' : 'links'} removed from the draft`, detail: 'Undo with Ctrl Z, or discard the draft.' }); }}>Remove</button>
       </div>
     </Modal>
   );

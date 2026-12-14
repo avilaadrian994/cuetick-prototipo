@@ -69,7 +69,7 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
           <button className="btn danger" style={{ width: '100%' }} onClick={() => setDel(true)}><Trash2 size={15} strokeWidth={1} />Remove from canvas</button>
         </div>
       )}
-      {del && <DeletePrompt id={sel.id} onClose={() => setDel(false)} />}
+      {del && <DeletePrompt ids={[sel.id]} onClose={() => setDel(false)} />}
     </div>
   );
 }

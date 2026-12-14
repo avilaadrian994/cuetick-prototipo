@@ -44,7 +44,7 @@ a { color: var(--cyan-d); }
 .btn.dark:hover { background: var(--c-262d30); }
 .btn.danger { background: var(--red-bg); border-color: var(--red-l); color: var(--red-d); }
 .btn.danger:hover { background: var(--c-fbe6e6); }
-.btn.solid-red { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.solid-red { background: var(--red); border-color: var(--red); color: var(--on-strong); }
 .btn.ghost { border-color: transparent; background: none; }
 .btn.green { background: var(--green-bg); border-color: var(--c-b1ddc4); color: var(--green-d); }
 .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; }
@@ -227,3 +227,5 @@ a { color: var(--cyan-d); }
 .bp-phone .topics { grid-template-columns: 1fr !important; }
 .bp-phone .modal { padding: 20px; }
 .bp-phone .toast { min-width: 0; width: calc(100vw - 32px); }
+.del-list { margin: 4px 0 10px; padding-left: 18px; font-size: 13.5px; color: var(--text); display: grid; gap: 3px; }
+.del-list .more { list-style: none; margin-left: -18px; color: var(--text2); }

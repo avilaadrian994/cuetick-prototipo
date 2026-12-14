@@ -79,6 +79,8 @@ interface State {
   addGroup: (at: XY) => string;
   addAccount: (a: Omit<Account, 'id' | 'balance' | 'equity' | 'currency' | 'linkedSymbols'>, at: XY) => string;
   removeElement: (id: string) => void;
+  /** Removes several elements (and links) in one step, so a single Undo brings them all back. */
+  removeElements: (ids: string[], linkIds?: string[]) => void;
   moveAccount: (accId: string, groupId: string | null, at?: XY) => void;
   duplicateGroup: (id: string) => void;
   discard: () => void;
@@ -240,17 +242,21 @@ export const useApp = create<State>()(
         set((s) => ({ layout: { ...s.layout, [id]: at }, runtime: { ...s.runtime, accounts: { ...s.runtime.accounts, [id]: 'disconnected' } }, selection: { kind: 'node', id } }));
         return id;
       },
-      removeElement: (id) => {
+      removeElement: (id) => get().removeElements([id]),
+      removeElements: (ids, linkIds = []) => {
         get().edit((d) => {
-          const g = d.groups.find((x) => x.id === id);
-          if (g) {
-            d.groups = d.groups.filter((x) => x.id !== id);
-            d.accounts.forEach((a) => { if (a.groupId === id) a.groupId = null; });
-            d.links = d.links.filter((l) => l.target !== `g:${id}`);
+          d.links = d.links.filter((l) => !linkIds.includes(l.id));
+          for (const id of ids) {
+            const g = d.groups.find((x) => x.id === id);
+            if (g) {
+              d.groups = d.groups.filter((x) => x.id !== id);
+              d.accounts.forEach((a) => { if (a.groupId === id) a.groupId = null; });
+              d.links = d.links.filter((l) => l.target !== `g:${id}`);
+            }
+            d.accounts = d.accounts.filter((a) => a.id !== id);
+            d.automations = d.automations.filter((a) => a.id !== id);
+            d.links = d.links.filter((l) => l.source !== id && l.target !== `a:${id}`);
           }
-          d.accounts = d.accounts.filter((a) => a.id !== id);
-          d.automations = d.automations.filter((a) => a.id !== id);
-          d.links = d.links.filter((l) => l.source !== id && l.target !== `a:${id}`);
         });
         set({ selection: null });
       },
