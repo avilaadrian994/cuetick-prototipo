@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, useReactFlow, ConnectionLineType, useNodesInitialized, SelectionMode } from '@xyflow/react';
+import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, useReactFlow, ConnectionLineType, useNodesInitialized, SelectionMode, ViewportPortal } from '@xyflow/react';
 import type { Node, Edge, Connection, NodeChangeset, OnConnectStart } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
@@ -229,9 +229,52 @@ function CanvasInner() {
     }));
   }, [derivedNodes, selection]);
 
+  // Soft alignment snap (as in Figma): while dragging, an element's left, centre or right edge (and top, middle,
+  // bottom) sticks to another element's when it comes within a few screen pixels, and a thin guide shows the match.
+  const [guides, setGuides] = useState<{ v: { x: number; y1: number; y2: number }[]; h: { y: number; x1: number; x2: number }[] } | null>(null);
+  // React Flow builds each drag step on the last (snapped) position, so remember the offset we added and take it
+  // off again before measuring: the element keeps following the pointer and the snap never accumulates.
+  const snapOff = useRef({ x: 0, y: 0 });
   const onNodesChange = useCallback((ch: NodeChangeset<Node>) => {
+    const moving = ch.getByType('position').filter((c) => c.dragging && c.position);
+    if (moving.length) {
+      const o0 = snapOff.current;
+      moving.forEach((c) => { c.position = { x: c.position!.x - o0.x, y: c.position!.y - o0.y }; });
+      const ids = new Set(moving.map((c) => c.id));
+      const box = (id: string, p?: { x: number; y: number }) => {
+        const n = rf.getInternalNode(id); if (!n) return null;
+        const pos = p ?? n.internals.positionAbsolute;
+        return { x: pos.x, y: pos.y, w: n.measured.width ?? 0, h: n.measured.height ?? 0 };
+      };
+      // The dragged selection as one box.
+      const bs = moving.map((c) => box(c.id, c.position)).filter(Boolean) as { x: number; y: number; w: number; h: number }[];
+      if (bs.length) {
+        const x1 = Math.min(...bs.map((b) => b.x)), y1 = Math.min(...bs.map((b) => b.y));
+        const x2 = Math.max(...bs.map((b) => b.x + b.w)), y2 = Math.max(...bs.map((b) => b.y + b.h));
+        const others = rf.getNodes().filter((n) => !ids.has(n.id)).map((n) => box(n.id)).filter(Boolean) as { x: number; y: number; w: number; h: number }[];
+        const T = 6 / rf.getZoom();
+        const xs = [x1, (x1 + x2) / 2, x2], ys = [y1, (y1 + y2) / 2, y2];
+        // Edges match edges (start or end) and centres match centres.
+        const pairs = (t: number[], v: number[]) => [[t[0], v[0]], [t[0], v[2]], [t[2], v[0]], [t[2], v[2]], [t[1], v[1]]];
+        let bx: { d: number; at: number } | null = null, by: { d: number; at: number } | null = null;
+        for (const o of others) {
+          for (const [t, v] of pairs([o.x, o.x + o.w / 2, o.x + o.w], xs)) { const d = t - v; if (Math.abs(d) <= T && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = { d, at: t }; }
+          for (const [t, v] of pairs([o.y, o.y + o.h / 2, o.y + o.h], ys)) { const d = t - v; if (Math.abs(d) <= T && (!by || Math.abs(d) < Math.abs(by.d))) by = { d, at: t }; }
+        }
+        const dx = bx?.d ?? 0, dy = by?.d ?? 0;
+        if (dx || dy) moving.forEach((c) => { c.position = { x: c.position!.x + dx, y: c.position!.y + dy }; });
+        snapOff.current = { x: dx, y: dy };
+        // Guides span the dragged box and every element that shares the matched line.
+        const sx1 = x1 + dx, sx2 = x2 + dx, sy1 = y1 + dy, sy2 = y2 + dy;
+        const v = bx ? [(() => { const hit = others.filter((o) => [o.x, o.x + o.w / 2, o.x + o.w].some((t) => Math.abs(t - bx!.at) < 0.5));
+          return { x: bx!.at, y1: Math.min(sy1, ...hit.map((o) => o.y)), y2: Math.max(sy2, ...hit.map((o) => o.y + o.h)) }; })()] : [];
+        const h = by ? [(() => { const hit = others.filter((o) => [o.y, o.y + o.h / 2, o.y + o.h].some((t) => Math.abs(t - by!.at) < 0.5));
+          return { y: by!.at, x1: Math.min(sx1, ...hit.map((o) => o.x)), x2: Math.max(sx2, ...hit.map((o) => o.x + o.w)) }; })()] : [];
+        setGuides(v.length || h.length ? { v, h } : null);
+      }
+    } else if (ch.getByType('position').some((c) => !c.dragging)) { setGuides(null); snapOff.current = { x: 0, y: 0 }; }
     setNodes((nds) => ch.applyTo(nds));
-  }, []);
+  }, [rf]);
 
   const edges = useMemo<Edge[]>(() => {
     const targetOf = (c: typeof cfg, key: string) => {
@@ -328,7 +371,9 @@ function CanvasInner() {
           <ReactFlow
             nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}
+            onNodeDragStart={() => { snapOff.current = { x: 0, y: 0 }; }}
             onNodeDragStop={(e, n, dragged) => {
+              setGuides(null); snapOff.current = { x: 0, y: 0 };
               // Save every node that moved together, not only the one under the pointer.
               useApp.getState().moveNodes((dragged?.length ? dragged : [n]).map((x) => ({ id: x.id, position: x.position })));
               if (n.type === 'account' && editing) {
@@ -369,6 +414,12 @@ function CanvasInner() {
             proOptions={{ hideAttribution: true }}
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--c-d3dadd)" />
+            {guides && (
+              <ViewportPortal>
+                {guides.v.map((g, i) => <div key={`v${i}`} className="snap-guide v" style={{ transform: `translate(${g.x}px, ${g.y1 - 12}px)`, height: g.y2 - g.y1 + 24, width: 1 / rf.getZoom(), marginLeft: -0.5 / rf.getZoom() }} />)}
+                {guides.h.map((g, i) => <div key={`h${i}`} className="snap-guide h" style={{ transform: `translate(${g.x1 - 12}px, ${g.y}px)`, width: g.x2 - g.x1 + 24, height: 1 / rf.getZoom(), marginTop: -0.5 / rf.getZoom() }} />)}
+              </ViewportPortal>
+            )}
           </ReactFlow>
           {(editing || small) && <Palette mobile={small} />}
           <Comments />
