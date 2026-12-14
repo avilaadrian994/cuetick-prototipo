@@ -339,12 +339,7 @@ function CanvasInner() {
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--c-d3dadd)" />
           </ReactFlow>
-          {editing || small ? <Palette mobile={small} /> : (
-            <div className="act-hint">
-              <span>To add elements, switch to Edition.</span>
-              <button className="btn sm" onClick={() => switchMode('edition')}>Edition</button>
-            </div>
-          )}
+          {(editing || small) && <Palette mobile={small} />}
           <Comments />
           <RightColumn changes={changes} conflicts={conflictList} />
           {small ? <MobileControls mode={mode} onMode={switchMode} /> : <Toolbar mode={mode} onMode={switchMode} />}
