@@ -186,13 +186,15 @@ function CanvasInner() {
   const [nodes, setNodes] = useState<Node[]>(derivedNodes);
   const inited = useNodesInitialized();
   const didFit = useRef(false);
-  // Mouse wheel zooms around the pointer (as in Figma), also over the floating panels, toolbar or comment pins,
+  // Mouse wheel zooms around the pointer (as in Figma), also over the palette, toolbar or comment pins,
   // unless the pointer is over a list that can still scroll that way.
   useEffect(() => {
     const el = wrap.current; if (!el || small) return;
     const onWheel = (e: WheelEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('.react-flow')) return; // React Flow already handles it
+      // Over the right column, the calendar preview or a modal the canvas never zooms: the wheel only scrolls them.
+      if (t.closest('.right-col, .cal-dock, .scrim')) return;
       const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
       let dx = e.deltaX * k, dy = e.deltaY * k;
       if (e.shiftKey && !dx) { dx = dy; dy = 0; }
