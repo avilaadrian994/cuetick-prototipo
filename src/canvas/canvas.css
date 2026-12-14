@@ -17,7 +17,7 @@
 .an.rel { border-color: var(--edge-sel); }
 .dim { opacity: .35; }
 .dim4 { opacity: .4; }
-.pending { outline: 1.5px dashed var(--amber); outline-offset: 3px; }
+.cv .pending { outline: 1.5px dashed var(--amber); outline-offset: 3px; }
 .conflict { border-color: var(--c-ff5c6c) !important; background: var(--c-fff8f8); }
 
 .h-src.react-flow__handle { width: 20px; height: 20px; background: var(--handle); border: 1.5px solid var(--c-cad5d9); right: 0; }
