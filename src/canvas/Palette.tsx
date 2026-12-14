@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Plus, X } from 'lucide-react';
 import { useReactFlow } from '@xyflow/react';
 import { useApp } from '../store/app';
@@ -34,21 +35,34 @@ export function Palette({ mobile }: { mobile?: boolean }) {
     s.select({ kind: 'node', id });
     s.toast({ tone: 'info', title: `New ${rows.find((r) => r.k === k)!.label.toLowerCase().replace(/s$/, '')} added to the draft`, detail: 'Name it in the panel on the right and link it from its handle.' });
   };
-  // Drag a row from the palette and drop it on the canvas (the + button keeps working).
+  // Drag a row from the palette and drop it on the canvas (the + button keeps working). A custom pointer drag
+  // instead of the browser's: the preview is a rounded mini node with the selected shadow, fully opaque.
+  const [drag, setDrag] = useState<{ k: (typeof rows)[number]['k']; x: number; y: number } | null>(null);
+  const start = useRef<{ k: (typeof rows)[number]['k']; x: number; y: number } | null>(null);
   useEffect(() => {
-    const el = document.querySelector('.cv') as HTMLElement | null;
-    if (!el || mobile) return;
-    const over = (e: DragEvent) => { if (e.dataTransfer?.types.includes('application/x-cuetick-kind')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } };
-    const drop = (e: DragEvent) => {
-      const k = e.dataTransfer?.getData('application/x-cuetick-kind') as (typeof rows)[number]['k'] | '';
-      if (!k) return;
-      e.preventDefault();
-      const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-      add(k, { x: p.x - 100, y: p.y - 30 });
+    if (mobile) return;
+    const move = (e: PointerEvent) => {
+      const st = start.current; if (!st) return;
+      if (!drag && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 4) return;
+      if (!drag) { setOpen(false); setHov(null); document.body.classList.add('pal-dragging'); }
+      setDrag({ k: st.k, x: e.clientX, y: e.clientY });
     };
-    el.addEventListener('dragover', over);
-    el.addEventListener('drop', drop);
-    return () => { el.removeEventListener('dragover', over); el.removeEventListener('drop', drop); };
+    const up = (e: PointerEvent) => {
+      const st = start.current; start.current = null;
+      document.body.classList.remove('pal-dragging');
+      if (!st || !drag) return;
+      setDrag(null);
+      const cv = document.querySelector('.cv') as HTMLElement | null; const r = cv?.getBoundingClientRect();
+      const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const onCanvas = r && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom
+        && !hit?.closest('.palette, .right-col, .toolbar, .upill-float, .cmt-card, .dz-panel, .dz-btn');
+      if (!onCanvas) return;
+      const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      add(st.k, { x: p.x - 30, y: p.y - 40 });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
   });
   if (mobile) return (
     <>
@@ -80,9 +94,8 @@ export function Palette({ mobile }: { mobile?: boolean }) {
         <div className="over">
           {rows.map((r) => (
             <div key={r.k} className={`prow${hov === r.k ? ' hov' : ''}${editing ? ' drag' : ''}`} onMouseEnter={() => setHov(r.k)}
-              draggable={editing} title={editing ? `Drag to the canvas or press + to add ${r.label.toLowerCase()}` : undefined}
-              onDragStart={(e) => { e.dataTransfer.setData('application/x-cuetick-kind', r.k); e.dataTransfer.effectAllowed = 'copy'; }}
-              onDragEnd={() => { setOpen(false); setHov(null); }}>
+              title={editing ? `Drag to the canvas or press + to add ${r.label.toLowerCase()}` : undefined}
+              onPointerDown={(e) => { if (!editing || e.button !== 0 || (e.target as HTMLElement).closest('.plus')) return; e.preventDefault(); start.current = { k: r.k, x: e.clientX, y: e.clientY }; }}>
               <KindIcon kind={r.k} size={18} sw={hov === r.k ? 1.5 : 1} />
               {r.label}
               {hov === r.k && (
@@ -96,6 +109,20 @@ export function Palette({ mobile }: { mobile?: boolean }) {
         </div>
       )}
       {addAcc && <AddAccountModal onClose={() => setAddAcc(false)} at={addAcc} />}
+      {drag && createPortal(<DragPreview k={drag.k} x={drag.x} y={drag.y} />, document.body)}
+    </div>
+  );
+}
+
+const single: Record<(typeof rows)[number]['k'], string> = { group: 'Group', account: 'Account', bot: 'Bot', signal: 'Signal', calendar: 'Calendar', station: 'Trade Station' };
+
+/** Preview that follows the pointer while dragging from the palette: halfway between a palette row (8 px corners)
+ *  and a canvas node (fully round), with the selected node's border and floating shadow. */
+function DragPreview({ k, x, y }: { k: (typeof rows)[number]['k']; x: number; y: number }) {
+  return (
+    <div className="pal-ghost" style={{ left: x - 28, top: y - 28 }} aria-hidden>
+      <span className="ic"><KindIcon kind={k} size={18} sw={1.5} /></span>
+      <span className="t"><span className="k">{single[k]}</span><span className="n">New {single[k].toLowerCase()}</span></span>
     </div>
   );
 }
