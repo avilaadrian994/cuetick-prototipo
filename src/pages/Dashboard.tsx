@@ -36,7 +36,7 @@ const ORDERS = ['Market', 'Market', 'Market', 'Limit', 'Stop', 'Stop Limit'];
 const NOTES: Record<string, string> = {
   Blocked: 'A calendar rule was blocking new orders on this account at that time.',
   Failed: 'The broker rejected the order: not enough free margin.',
-  Skipped: 'The account was offline when CueTick received the partial close request.',
+  Skipped: 'The account was offline when Cuetick received the partial close request.',
 };
 const hm = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const fmtPx = (p: number) => p.toLocaleString('en-US', { minimumFractionDigits: p < 10 ? 4 : 2, maximumFractionDigits: p < 10 ? 4 : 2 });
@@ -300,7 +300,7 @@ export default function Dashboard() {
                       <div style={{ fontWeight: 700, fontSize: 17 }}>Trades</div>
                       {fresh > 0 && <button className="new-pill" onClick={() => { setSeen(live.length); setPage(0); setOpenRow(null); }}><ArrowUp size={14} strokeWidth={1.5} />Show {fresh} new</button>}
                     </div>
-                    <div className="help" style={{ fontSize: 13, marginTop: 4 }}>Only trades managed by CueTick.</div>
+                    <div className="help" style={{ fontSize: 13, marginTop: 4 }}>Only trades managed by Cuetick.</div>
                   </div>
                   <div className="row" style={{ gap: 10 }}>
                     <DateFilter v={dateF} set={setDateF} />
@@ -347,7 +347,7 @@ export default function Dashboard() {
               <RefreshCwOff size={18} strokeWidth={1.5} style={{ color: 'var(--amber)', flexShrink: 0, marginTop: 1 }} />
               <div style={{ flex: 1 }}>
                 <div className="t">Couldn't sync {acc.name}</div>
-                <div className="d">Showing data from {syncFail.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}. CueTick keeps retrying on its own.</div>
+                <div className="d">Showing data from {syncFail.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}. Cuetick keeps retrying on its own.</div>
               </div>
             </div>
           </div>

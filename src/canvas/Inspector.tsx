@@ -391,7 +391,7 @@ function InstallModal({ onClose, onDone }: { onClose: () => void; onDone: (v: st
   return (
     <Modal onClose={onClose}>
       <h3>Install a bot version</h3>
-      <p className="sub">Choose the project folder. CueTick validates pyproject.toml and parameters.schema.json, keeps a shared copy and selects it in the draft.</p>
+      <p className="sub">Choose the project folder. Cuetick validates pyproject.toml and parameters.schema.json, keeps a shared copy and selects it in the draft.</p>
       <div className="field"><label>Project folder</label><input className="input" placeholder="C:/bots/xau-replicator-1.6.0" value={folder} onChange={(e) => setFolder(e.target.value)} /></div>
       {st === 'checking' && <p className="help row"><Loader2 size={14} className="spin" />Validating the package…</p>}
       {st === 'bad' && <div className="attn" style={{ background: 'var(--red-bg)' }}><div><div className="l" style={{ color: 'var(--red-d)' }}>Invalid schema</div><div className="t" style={{ fontSize: 12.5 }}>parameters.schema.json · lot_size · default 0 is below the minimum 0.01</div></div></div>}
@@ -411,7 +411,7 @@ function SignalSettings({ a, upd, isNew }: { a: Automation; upd: (fn: (x: Automa
   return (
     <Sec title="HTTP settings">
       <TextField label="Sign (optional)" value={a.sign ?? ''} help="Six digits. If set, meta.sign must match." error={a.sign && !/^\d{6}$/.test(a.sign) ? 'Use exactly six digits.' : undefined} onCommit={(v) => upd((x) => { x.sign = v; })} />
-      <TextField label="Response timeout (s)" value={String(a.timeout ?? 2)} help="From 0 to 15 s. On timeout CueTick answers 202 and keeps sending." error={Number(a.timeout) < 0 || Number(a.timeout) > 15 || Number.isNaN(Number(a.timeout)) ? 'Between 0 and 15.' : undefined} onCommit={(v) => upd((x) => { x.timeout = Number(v); })} />
+      <TextField label="Response timeout (s)" value={String(a.timeout ?? 2)} help="From 0 to 15 s. On timeout Cuetick answers 202 and keeps sending." error={Number(a.timeout) < 0 || Number(a.timeout) > 15 || Number.isNaN(Number(a.timeout)) ? 'Between 0 and 15.' : undefined} onCommit={(v) => upd((x) => { x.timeout = Number(v); })} />
       <div className="field"><label>URL</label>
         {isNew ? <span className="help">Generated on the first Apply.</span> : (
           <div className="row"><input className="input filled" readOnly value={`https://hooks.cuetick.app/s/${a.id}`} style={{ fontSize: 12 }} />
