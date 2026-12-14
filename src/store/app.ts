@@ -6,7 +6,7 @@ import { clone, conflicts, uid, canLink, diff } from './logic';
 
 export type Mode = 'edition' | 'action';
 export interface CommentMsg { id: string; author: string; text: string; at: number }
-export interface CommentThread { id: string; x: number; y: number; nodeId?: string; resolved: boolean; msgs: CommentMsg[] }
+export interface CommentThread { id: string; x: number; y: number; nodeId?: string; resolved: boolean; resolvedBy?: string; resolvedAt?: number; msgs: CommentMsg[] }
 export type Selection = { kind: 'node' | 'edge'; id: string } | null;
 export interface Toast { id: string; tone: 'success' | 'warning' | 'error' | 'info'; title: string; detail?: string; lines?: { text: string; tone?: 'error' | 'ok' }[] }
 
@@ -31,6 +31,8 @@ interface State {
   tool: 'pan' | 'select' | 'comment';
   comments: CommentThread[];
   openComment: string | null;
+  commentFilter: 'open' | 'resolved' | 'all';
+  setCommentFilter: (f: 'open' | 'resolved' | 'all') => void;
   canvasSearch: boolean;
   setCanvasSearch: (b: boolean) => void;
   commentDraft: { x: number; y: number; nodeId?: string } | null;
@@ -108,10 +110,14 @@ const initial = () => ({
   applyError: null,
   tool: 'select' as 'pan' | 'select' | 'comment',
   openComment: null as string | null,
+  commentFilter: 'open' as 'open' | 'resolved' | 'all',
   canvasSearch: false,
   commentDraft: null as { x: number; y: number; nodeId?: string } | null,
   comments: [{ id: 'c-demo', x: 262, y: -8, nodeId: 'g-ic', resolved: false, msgs: [
     { id: 'c-demo-1', author: 'Alex Rivera', text: 'Should live-scalp stay in this group while it is disconnected?', at: Date.now() - 1000 * 60 * 60 * 3 },
+  ] }, { id: 'c-demo2', x: 120, y: -8, nodeId: 'g-ic', resolved: true, resolvedBy: 'Jordan Lee', resolvedAt: Date.now() - 1000 * 60 * 60 * 26, msgs: [
+    { id: 'c-demo2-1', author: 'Alex Rivera', text: 'Rename this group so it matches the broker account.', at: Date.now() - 1000 * 60 * 60 * 30 },
+    { id: 'c-demo2-2', author: 'Jordan Lee', text: 'Done, renamed.', at: Date.now() - 1000 * 60 * 60 * 26 },
   ] }] as CommentThread[],
   locked: false,
   calendarOpen: false,
@@ -154,6 +160,7 @@ export const useApp = create<State>()(
       setTool: (tool) => set({ tool }),
       setCanvasSearch: (canvasSearch) => set({ canvasSearch }),
       setOpenComment: (openComment) => set({ openComment, commentDraft: null }),
+      setCommentFilter: (commentFilter) => set({ commentFilter }),
       setCommentDraft: (commentDraft) => set({ commentDraft, openComment: null }),
       addComment: ({ x, y, nodeId, text }) => {
         const id = `c-${Date.now().toString(36)}`;
@@ -161,7 +168,7 @@ export const useApp = create<State>()(
         return id;
       },
       replyComment: (id, text) => set((s) => ({ comments: s.comments.map((c) => (c.id === id ? { ...c, msgs: [...c.msgs, { id: `${id}-${c.msgs.length + 1}`, author: s.auth.name, text, at: Date.now() }] } : c)) })),
-      resolveComment: (id, resolved) => set((s) => ({ comments: s.comments.map((c) => (c.id === id ? { ...c, resolved } : c)), openComment: resolved ? null : s.openComment })),
+      resolveComment: (id, resolved) => set((s) => ({ comments: s.comments.map((c) => (c.id === id ? { ...c, resolved, resolvedBy: resolved ? s.auth.name : undefined, resolvedAt: resolved ? Date.now() : undefined } : c)), openComment: resolved && s.commentFilter === 'open' ? null : s.openComment })),
       deleteComment: (id) => set((s) => ({ comments: s.comments.filter((c) => c.id !== id), openComment: s.openComment === id ? null : s.openComment })),
       setLocked: (locked) => set({ locked }),
       setCalendarOpen: (calendarOpen) => set({ calendarOpen }),
