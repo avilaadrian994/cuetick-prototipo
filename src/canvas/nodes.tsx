@@ -70,7 +70,6 @@ function AccountRow({ acc, groupId }: { acc: Account; groupId: string }) {
         <div className="an2">{acc.platform} · {acc.server}</div>
       </div>
       <div className="bal">{st === 'connected' ? money(acc.balance, acc.currency) : st === 'reconnecting' ? 'Reconnecting…' : 'Disconnected'}</div>
-      {ctx.linkTargets && ctx.linkTargets.get(key)?.ok === false && <span className="hint-lbl bad" style={{ left: '100%', marginLeft: 10 }}>{(ctx.linkTargets.get(key) as { reason: string }).reason}</span>}
     </div>
   );
 }
@@ -111,8 +110,6 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
         <button className="icon-btn nodrag" style={{ width: 26, height: 26 }} onClick={(e) => { e.stopPropagation(); edit((d) => { const x = d.groups.find((y) => y.id === g.id)!; x.collapsed = !x.collapsed; }); }} title={g.collapsed ? 'Expand' : 'Collapse'}>
           <ChevronDown size={16} strokeWidth={1} style={{ transform: g.collapsed ? undefined : 'rotate(180deg)' }} />
         </button>
-        {lt && !lt.ok && <span className="hint-lbl bad" style={{ left: '100%', marginLeft: 22 }}>{lt.reason}</span>}
-        {lt && lt.ok && <span className="hint-lbl ok" style={{ left: '100%', marginLeft: 22 }}>Link group (includes future members)</span>}
       </div>
       {!g.collapsed && (
         <div className="rows">
@@ -149,7 +146,6 @@ export const AccountNode = memo(({ data, selected }: NodeProps & { data: D }) =>
         <div style={{ fontSize: 11.5, color: 'var(--c-5e686d)' }}>{acc.platform} · {acc.server}</div>
       </div>
       <div className="bal" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 500 }}>{st === 'connected' ? money(acc.balance, acc.currency) : st === 'reconnecting' ? 'Reconnecting…' : 'Disconnected'}</div>
-      {lt && !lt.ok && <span className="hint-lbl bad" style={{ left: '100%', marginLeft: 12 }}>{lt.reason}</span>}
     </div>
   );
 });
