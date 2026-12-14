@@ -1,10 +1,45 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useApp } from '../store/app';
 import { reachedAccounts } from '../store/logic';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+
+// Overlapping blocks share the day side by side, as in Google Calendar: blocks that overlap (directly or through
+// another block) form a cluster; each takes the first free column, all in a cluster get the same width, and a block
+// stretches right over the columns that stay free for its whole time.
+type Slot = { col: number; span: number; cols: number };
+export function layoutDay<T>(items: T[], range: (x: T) => [number, number]): Map<T, Slot> {
+  const out = new Map<T, Slot>();
+  const sorted = [...items].sort((a, b) => range(a)[0] - range(b)[0] || range(b)[1] - range(a)[1]);
+  let cluster: { it: T; col: number }[] = [];
+  let colsEnd: number[] = [];
+  let clusterEnd = -Infinity;
+  const flush = () => {
+    const cols = colsEnd.length;
+    cluster.forEach(({ it, col }) => {
+      const [s0, e0] = range(it);
+      let span = 1;
+      for (let c = col + 1; c < cols; c++) {
+        const busy = cluster.some((o) => o.col === c && range(o.it)[0] < e0 && range(o.it)[1] > s0);
+        if (busy) break; span++;
+      }
+      out.set(it, { col, span, cols });
+    });
+    cluster = []; colsEnd = []; clusterEnd = -Infinity;
+  };
+  sorted.forEach((it) => {
+    const [st, en] = range(it);
+    if (st >= clusterEnd) flush();
+    let col = colsEnd.findIndex((e) => e <= st);
+    if (col < 0) { col = colsEnd.length; colsEnd.push(en); } else colsEnd[col] = en;
+    cluster.push({ it, col });
+    clusterEnd = Math.max(clusterEnd, en);
+  });
+  flush();
+  return out;
+}
 
 export function CalendarDock() {
   const s = useApp();
@@ -16,6 +51,19 @@ export function CalendarDock() {
   const items = cals.filter((c) => onlyCal === 'all' || c.id === onlyCal).flatMap((c) => (c.rules ?? []).filter((r) => showDisabled || (r.enabled && s.runtime.automations[c.id] === 'enabled')).flatMap((r) => r.days.map((d) => ({ c, r, d }))));
   const sel = items.find((i) => `${i.c.id}-${i.r.id}-${i.d}` === picked);
   const H0 = 6 * 60, H1 = 23 * 60;
+  // Blocks are at least 18 px tall, so a short rule takes more time on screen than it lasts: overlap uses what is drawn.
+  const colRef = useRef<HTMLDivElement>(null);
+  const [colH, setColH] = useState(180);
+  useLayoutEffect(() => {
+    const el = colRef.current; if (!el) return;
+    const ro = new ResizeObserver(() => setColH(el.clientHeight || 180)); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const minDur = (18 / Math.max(colH, 1)) * (H1 - H0);
+  const span = (r: { start: string; end: string; timing: string }): [number, number] => {
+    const st = toMin(r.start), en = r.timing === 'at' ? st + 10 : toMin(r.end);
+    return [st, Math.max(en, st + minDur)];
+  };
   return (
     <div className="cal-dock">
       <div className="row" style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
@@ -33,22 +81,28 @@ export function CalendarDock() {
           <div />
           {DAYS.map((d) => <div key={d} className="help" style={{ textAlign: 'center', fontWeight: 500, color: 'var(--text2)' }}>{d}</div>)}
           <div style={{ position: 'relative' }}>{[6, 9, 12, 15, 18, 21].map((h) => <div key={h} className="help" style={{ position: 'absolute', top: `${((h * 60 - H0) / (H1 - H0)) * 100}%`, fontSize: 11 }}>{String(h).padStart(2, '0')}:00</div>)}</div>
-          {DAYS.map((d) => (
-            <div key={d} style={{ position: 'relative', background: 'var(--soft)', borderRadius: 8, minHeight: 180 }}>
-              {items.filter((i) => i.d === d).map((i) => {
+          {DAYS.map((d, di) => {
+            const dayItems = items.filter((i) => i.d === d);
+            const slots = layoutDay(dayItems, (i) => span(i.r));
+            return (
+            <div key={d} ref={di === 0 ? colRef : undefined} style={{ position: 'relative', background: 'var(--soft)', borderRadius: 8, minHeight: 180 }}>
+              {dayItems.map((i) => {
                 const st = toMin(i.r.start), en = i.r.timing === 'at' ? st + 10 : toMin(i.r.end);
+                const sl = slots.get(i)!;
+                const pct = 100 / sl.cols;
                 const flat = i.r.actions.includes('Flatten');
                 const all = i.r.actions.includes('Block · All trades');
                 const k = `${i.c.id}-${i.r.id}-${i.d}`;
                 return (
                   <button key={k} onClick={() => setPicked(k)} title={`${i.r.name} · ${i.c.name}`}
-                    style={{ position: 'absolute', left: 4, right: 4, top: `${((st - H0) / (H1 - H0)) * 100}%`, height: `${Math.max(4, ((en - st) / (H1 - H0)) * 100)}%`, minHeight: 18, borderRadius: 6, border: picked === k ? '1.5px solid var(--text)' : '1px solid', borderColor: picked === k ? 'var(--text)' : all ? 'var(--red-l)' : 'var(--amber-l)', background: all ? 'var(--red-bg)' : 'var(--amber-bg)', fontSize: 10.5, textAlign: 'left', padding: '1px 5px', overflow: 'hidden', opacity: i.r.enabled ? 1 : 0.5 }}>
+                    style={{ position: 'absolute', left: `calc(${sl.col * pct}% + ${sl.col ? 1 : 4}px)`, width: `calc(${sl.span * pct}% - ${(sl.col ? 1 : 4) + (sl.col + sl.span === sl.cols ? 4 : 2)}px)`, top: `${((st - H0) / (H1 - H0)) * 100}%`, height: `${Math.max(4, ((en - st) / (H1 - H0)) * 100)}%`, minHeight: 18, borderRadius: 6, border: picked === k ? '1.5px solid var(--text)' : '1px solid', borderColor: picked === k ? 'var(--text)' : all ? 'var(--red-l)' : 'var(--amber-l)', background: all ? 'var(--red-bg)' : 'var(--amber-bg)', fontSize: 10.5, textAlign: 'left', padding: '1px 5px', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis', boxSizing: 'border-box', zIndex: picked === k ? 2 : 1, opacity: i.r.enabled ? 1 : 0.5 }}>
                     {flat && '⟂ '}{i.r.name}
                   </button>
                 );
               })}
             </div>
-          ))}
+            );
+          })}
         </div>
         <div style={{ width: 260, borderLeft: '1px solid var(--line)', padding: 16, overflow: 'auto' }}>
           {sel ? (
