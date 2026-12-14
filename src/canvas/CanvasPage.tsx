@@ -331,7 +331,10 @@ function CanvasInner() {
         <button className={`btn${s.calendarOpen ? ' dark' : ''}`} onClick={() => s.setCalendarOpen(!s.calendarOpen)}><CalendarDays size={16} strokeWidth={1} />Calendar</button>
       } />
       <div className="content">
-        <div ref={wrap} className={`cv${editing ? ' editing' : ''}${connecting ? ' connecting' : ''}${s.tool === 'select' ? ' select' : ''}${s.tool === 'comment' ? ' commenting' : ''}`}>
+        <div ref={wrap} className={`cv${editing ? ' editing' : ''}${connecting ? ' connecting' : ''}${s.tool === 'select' ? ' select' : ''}${s.tool === 'comment' ? ' commenting' : ''}`}
+          // The right button pans the canvas (panOnDrag), so the browser menu never opens here.
+          // Text fields keep their native menu (copy, paste).
+          onContextMenu={(e) => { if (!(e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) e.preventDefault(); }}>
           <ReactFlow
             nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}
