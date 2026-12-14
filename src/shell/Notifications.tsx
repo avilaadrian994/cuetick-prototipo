@@ -10,7 +10,7 @@ const items = [
 export function Notifications({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
+    const h = (e: MouseEvent) => { const box = ref.current?.parentElement; if (box && !box.contains(e.target as Node)) onClose(); };
     setTimeout(() => window.addEventListener('mousedown', h));
     return () => window.removeEventListener('mousedown', h);
   }, [onClose]);

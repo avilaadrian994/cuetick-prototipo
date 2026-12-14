@@ -5,6 +5,8 @@ import { seedConfig, seedLayout, seedRuntime } from '../data/seed';
 import { clone, conflicts, uid, canLink, diff } from './logic';
 
 export type Mode = 'edition' | 'action';
+export interface CommentMsg { id: string; author: string; text: string; at: number }
+export interface CommentThread { id: string; x: number; y: number; nodeId?: string; resolved: boolean; msgs: CommentMsg[] }
 export type Selection = { kind: 'node' | 'edge'; id: string } | null;
 export interface Toast { id: string; tone: 'success' | 'warning' | 'error' | 'info'; title: string; detail?: string; lines?: { text: string; tone?: 'error' | 'ok' }[] }
 
@@ -26,7 +28,16 @@ interface State {
   applying: boolean;
   applyError: string[] | null;
   settings: { tz: string; theme?: 'light' | 'dark' | 'system'; hideMobileHint?: boolean; telegram: { token: string; chatId: string; connected: boolean } };
-  tool: 'pan' | 'select';
+  tool: 'pan' | 'select' | 'comment';
+  comments: CommentThread[];
+  openComment: string | null;
+  commentDraft: { x: number; y: number; nodeId?: string } | null;
+  setCommentDraft: (d: { x: number; y: number; nodeId?: string } | null) => void;
+  setOpenComment: (id: string | null) => void;
+  addComment: (c: { x: number; y: number; nodeId?: string; text: string }) => string;
+  replyComment: (id: string, text: string) => void;
+  resolveComment: (id: string, resolved: boolean) => void;
+  deleteComment: (id: string) => void;
   locked: boolean;
   calendarOpen: boolean;
   setupDone: string[];
@@ -46,10 +57,11 @@ interface State {
   select: (s: Selection) => void;
   setConnecting: (id: string | null) => void;
   setDraggingAccount: (id: string | null) => void;
-  setTool: (t: 'pan' | 'select') => void;
+  setTool: (t: 'pan' | 'select' | 'comment') => void;
   setLocked: (b: boolean) => void;
   setCalendarOpen: (b: boolean) => void;
   moveNode: (id: string, p: XY) => void;
+  moveNodes: (ps: { id: string; position: XY }[]) => void;
   toast: (t: Omit<Toast, 'id'>) => void;
   dismissToast: (id: string) => void;
 
@@ -92,7 +104,12 @@ const initial = () => ({
   toasts: [] as Toast[],
   applying: false,
   applyError: null,
-  tool: 'pan' as const,
+  tool: 'select' as 'pan' | 'select' | 'comment',
+  openComment: null as string | null,
+  commentDraft: null as { x: number; y: number; nodeId?: string } | null,
+  comments: [{ id: 'c-demo', x: 262, y: -8, nodeId: 'g-ic', resolved: false, msgs: [
+    { id: 'c-demo-1', author: 'Alex Rivera', text: 'Should live-scalp stay in this group while it is disconnected?', at: Date.now() - 1000 * 60 * 60 * 3 },
+  ] }] as CommentThread[],
   locked: false,
   calendarOpen: false,
   dzOpen: false,
@@ -132,10 +149,21 @@ export const useApp = create<State>()(
       setConnecting: (connecting) => set({ connecting }),
       setDraggingAccount: (draggingAccount) => set({ draggingAccount }),
       setTool: (tool) => set({ tool }),
+      setOpenComment: (openComment) => set({ openComment, commentDraft: null }),
+      setCommentDraft: (commentDraft) => set({ commentDraft, openComment: null }),
+      addComment: ({ x, y, nodeId, text }) => {
+        const id = `c-${Date.now().toString(36)}`;
+        set((s) => ({ comments: [...s.comments, { id, x, y, nodeId, resolved: false, msgs: [{ id: `${id}-1`, author: s.auth.name, text, at: Date.now() }] }], openComment: id, commentDraft: null }));
+        return id;
+      },
+      replyComment: (id, text) => set((s) => ({ comments: s.comments.map((c) => (c.id === id ? { ...c, msgs: [...c.msgs, { id: `${id}-${c.msgs.length + 1}`, author: s.auth.name, text, at: Date.now() }] } : c)) })),
+      resolveComment: (id, resolved) => set((s) => ({ comments: s.comments.map((c) => (c.id === id ? { ...c, resolved } : c)), openComment: resolved ? null : s.openComment })),
+      deleteComment: (id) => set((s) => ({ comments: s.comments.filter((c) => c.id !== id), openComment: s.openComment === id ? null : s.openComment })),
       setLocked: (locked) => set({ locked }),
       setCalendarOpen: (calendarOpen) => set({ calendarOpen }),
       setDzOpen: (dzOpen) => set({ dzOpen }),
       moveNode: (id, p) => set((s) => ({ layout: { ...s.layout, [id]: p } })),
+      moveNodes: (ps) => set((s) => ({ layout: { ...s.layout, ...Object.fromEntries(ps.map((n) => [n.id, n.position])) } })),
       toast: (t) => {
         const id = uid('t');
         set((s) => ({ toasts: [...s.toasts.slice(-2), { ...t, id }] }));
@@ -272,7 +300,7 @@ export const useApp = create<State>()(
     }),
     {
       name: 'cuetick-proto-v1',
-      partialize: (s) => ({ auth: s.auth, applied: s.applied, draft: s.draft, runtime: s.runtime, layout: s.layout, mode: s.mode, settings: s.settings, setupDone: s.setupDone }),
+      partialize: (s) => ({ auth: s.auth, applied: s.applied, draft: s.draft, runtime: s.runtime, layout: s.layout, comments: s.comments, mode: s.mode, settings: s.settings, setupDone: s.setupDone }),
     },
   ),
 );

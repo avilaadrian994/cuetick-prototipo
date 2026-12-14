@@ -176,3 +176,37 @@
 .bp-land .cal-dock { left: 8px; right: 8px; bottom: 8px; height: calc(100dvh - 48px - 16px); }
 .bp-tab .toolbar[style*="50%"] { left: auto !important; right: 76px; transform: none !important; }
 .palette .prow.drag { cursor: grab; } .palette .prow.drag:active { cursor: grabbing; }
+
+/* pointer tool: Move (arrow) main, Hand inside the chevron menu */
+.ptool { position: relative; display: flex; align-items: center; }
+.ptool .chev { width: 18px; height: 34px; border: 0; background: none; border-radius: 6px; display: grid; place-items: center; color: var(--text2); }
+.ptool .chev:hover, .ptool .chev.open { background: var(--soft); color: var(--text); }
+.ptool .tmenu { position: absolute; bottom: calc(100% + 10px); left: 0; min-width: 190px; background: var(--c-ffffff); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-float); padding: 4px; display: grid; gap: 2px; z-index: 40; }
+.ptool .tmenu button { display: grid; grid-template-columns: 16px 18px 1fr auto; align-items: center; gap: 8px; height: 34px; padding: 0 8px; border: 0; background: none; border-radius: 7px; font-size: 13px; color: var(--text); text-align: left; }
+.ptool .tmenu button:hover { background: var(--soft); }
+.ptool .tmenu kbd { font: inherit; font-size: 12px; color: var(--text2); }
+.cv .react-flow__pane.draggable { cursor: grab; }
+.cv.select .react-flow__pane:not(.dragging) { cursor: default; }
+/* Action: no element palette, only a short hint */
+.act-hint { position: absolute; left: 24px; top: 20px; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; background: var(--c-ffffff); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-card); font-size: 13px; color: var(--text2); }
+
+/* comments (Figma-style, simplified) */
+.cv.commenting .react-flow__pane, .cv.commenting .react-flow__node { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M2 22V12a10 10 0 1 1 10 10z' fill='%23fff' stroke='%230F1214' stroke-width='1.5'/%3E%3Cpath d='M12 8v8M8 12h8' stroke='%230F1214' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") 2 22, crosshair; }
+.cmt-layer { position: absolute; inset: 0; pointer-events: none; z-index: 35; overflow: hidden; }
+.cmt-pin { pointer-events: auto; position: absolute; transform: translateY(-100%); width: 34px; height: 34px; padding: 4px; border: 0; border-radius: 17px 17px 17px 2px; background: var(--c-ffffff); box-shadow: var(--shadow-float); display: grid; place-items: center; cursor: pointer; }
+.cmt-pin .av, .cmt-msg .av { width: 26px; height: 26px; border-radius: 50%; background: var(--c-e3f4f5); color: var(--c-0f1214); font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
+.cmt-pin.on, .cmt-pin.draft { outline: 2px solid var(--c-0f1214); outline-offset: -1px; }
+.cmt-pin .n { position: absolute; right: -6px; top: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--c-0f1214); color: var(--on-strong); font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
+.cmt-card { pointer-events: auto; position: absolute; width: 300px; background: var(--c-ffffff); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-float); overflow: hidden; }
+.cmt-hd { display: flex; align-items: center; gap: 2px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); }
+.cmt-hd b { font-size: 13px; margin-right: auto; }
+.cmt-msgs { max-height: 280px; overflow: auto; padding: 6px 0; }
+.cmt-msg { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 8px 14px; }
+.cmt-msg .who { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+.cmt-msg .who span { font-size: 12px; color: var(--text2); }
+.cmt-msg p { margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: var(--c-0f1214); }
+.cmt-comp { display: flex; align-items: flex-end; gap: 8px; padding: 10px 10px 10px 14px; border-top: 1px solid var(--line); }
+.cmt-card > .cmt-comp:first-child { border-top: 0; }
+.cmt-comp textarea { flex: 1; resize: none; border: 0; outline: 0; background: none; font: inherit; font-size: 13px; color: var(--c-0f1214); padding: 6px 0; min-height: 30px; max-height: 120px; field-sizing: content; }
+.cmt-comp .send { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--c-0f1214); color: var(--on-strong); display: grid; place-items: center; }
+.cmt-comp .send:disabled { background: var(--c-e6eaeb); color: var(--text2); }

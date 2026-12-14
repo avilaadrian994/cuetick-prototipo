@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, useReactFlow, ConnectionLineType, useNodesInitialized } from '@xyflow/react';
+import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, useReactFlow, ConnectionLineType, useNodesInitialized, SelectionMode } from '@xyflow/react';
 import type { Node, Edge, Connection, NodeChangeset, OnConnectStart } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
@@ -15,6 +15,7 @@ import type { LinkData } from './edges';
 import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
 import { Palette } from './Palette';
+import { Comments } from './Comments';
 import { Toolbar } from './Toolbar';
 import { RightColumn } from './RightColumn';
 import { CalendarDock } from './CalendarDock';
@@ -186,12 +187,17 @@ function CanvasInner() {
   const inited = useNodesInitialized();
   const didFit = useRef(false);
   useEffect(() => { if (inited && !didFit.current) { didFit.current = true; requestAnimationFrame(() => rf.fitView(fitFor(bp))); } }, [inited, rf, bp]);
+  // Keep React Flow's own selection (box or Shift-click can select several nodes) unless the app changed the selection.
+  const lastSel = useRef<string | null>(null);
   useEffect(() => {
+    const selKey = selection ? `${selection.kind}:${selection.id}` : null;
+    const selChanged = selKey !== lastSel.current;
+    lastSel.current = selKey;
     setNodes((prev) => derivedNodes.map((n) => {
       const p = prev.find((x) => x.id === n.id);
-      return p ? { ...n, measured: p.measured, width: p.width, height: p.height } : n;
+      return p ? { ...n, selected: selChanged ? n.selected : p.selected, measured: p.measured, width: p.width, height: p.height } : n;
     }));
-  }, [derivedNodes]);
+  }, [derivedNodes, selection]);
 
   const onNodesChange = useCallback((ch: NodeChangeset<Node>) => {
     setNodes((nds) => ch.applyTo(nds));
@@ -248,7 +254,12 @@ function CanvasInner() {
       const st = useApp.getState();
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && st.mode === 'edition') { e.preventDefault(); if (e.shiftKey) st.redo(); else st.undo(); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y' && st.mode === 'edition') { e.preventDefault(); st.redo(); }
-      if (e.key === 'Escape') st.select(null);
+      if (e.key === 'Escape' && (st.openComment || st.commentDraft)) { st.setOpenComment(null); return; }
+      if (e.key === 'Escape' && st.tool === 'comment') { st.setTool('select'); return; }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'c') st.setTool(st.tool === 'comment' ? 'select' : 'comment');
+      if (e.key === 'Escape') { st.select(null); setNodes((nds) => nds.map((n) => (n.selected ? { ...n, selected: false } : n))); }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'v') st.setTool('select');
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'h') st.setTool('pan');
       if ((e.key === 'Delete' || e.key === 'Backspace') && st.mode === 'edition' && st.selection) {
         if (st.selection.kind === 'edge') st.removeLink(st.selection.id); else setDelPrompt(st.selection.id);
       }
@@ -282,29 +293,43 @@ function CanvasInner() {
         <button className={`btn${s.calendarOpen ? ' dark' : ''}`} onClick={() => s.setCalendarOpen(!s.calendarOpen)}><CalendarDays size={16} strokeWidth={1} />Calendar</button>
       } />
       <div className="content">
-        <div ref={wrap} className={`cv${editing ? ' editing' : ''}${connecting ? ' connecting' : ''}${s.tool === 'select' ? ' select' : ''}`}>
+        <div ref={wrap} className={`cv${editing ? ' editing' : ''}${connecting ? ' connecting' : ''}${s.tool === 'select' ? ' select' : ''}${s.tool === 'comment' ? ' commenting' : ''}`}>
           <ReactFlow
             nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}
-            onNodeDragStop={(e, n) => {
-              useApp.getState().moveNode(n.id, n.position);
+            onNodeDragStop={(e, n, dragged) => {
+              // Save every node that moved together, not only the one under the pointer.
+              useApp.getState().moveNodes((dragged?.length ? dragged : [n]).map((x) => ({ id: x.id, position: x.position })));
               if (n.type === 'account' && editing) {
                 const el = document.elementsFromPoint((e as MouseEvent).clientX, (e as MouseEvent).clientY).find((x) => (x as HTMLElement).dataset?.dropGroup) as HTMLElement | undefined;
                 if (el?.dataset.dropGroup) attemptMove(n.id, el.dataset.dropGroup);
               }
             }}
-            onNodeClick={(_, n) => s.select({ kind: 'node', id: n.id })}
+            onNodeClick={(e, n) => {
+              if (useApp.getState().tool !== 'comment') return s.select({ kind: 'node', id: n.id });
+              const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+              s.setCommentDraft({ x: p.x - n.position.x, y: p.y - n.position.y, nodeId: n.id });
+            }}
             onEdgeClick={(_, e) => !e.id.startsWith('rm-') && s.select({ kind: 'edge', id: e.id })}
-            onPaneClick={() => s.select(null)}
+            onPaneClick={(e) => {
+              if (useApp.getState().tool !== 'comment') { s.select(null); s.setOpenComment(null); return; }
+              if (s.commentDraft || s.openComment) { s.setOpenComment(null); return; }
+              s.setCommentDraft(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+            }}
             onConnect={onConnect} onConnectStart={onConnectStart} onConnectEnd={onConnectEnd}
             isValidConnection={isValidConnection}
             connectionLineType={ConnectionLineType.Bezier}
             connectionLineComponent={SnapConnectionLine}
             connectionRadius={48}
-            nodesDraggable={!s.locked}
+            nodesDraggable={!s.locked && s.tool !== 'comment'}
             nodesConnectable={editing}
-            panOnDrag={s.tool === 'pan' ? true : [1, 2]}
-            selectionOnDrag={s.tool === 'select'}
+            panOnDrag={s.tool === 'pan' || small ? true : [1, 2]}
+            selectionOnDrag={s.tool === 'select' && !small}
+            elementsSelectable={s.tool !== 'comment'}
+            selectionMode={SelectionMode.Partial}
+            panOnScroll={!small}
+            panActivationKeyCode="Space"
+            multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
             elevateEdgesOnSelect
             zIndexMode="manual"
             minZoom={0.3} maxZoom={2}
@@ -313,7 +338,13 @@ function CanvasInner() {
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--c-d3dadd)" />
           </ReactFlow>
-          <Palette mobile={small} />
+          {editing || small ? <Palette mobile={small} /> : (
+            <div className="act-hint">
+              <span>To add elements, switch to Edition.</span>
+              <button className="btn sm" onClick={() => switchMode('edition')}>Edition</button>
+            </div>
+          )}
+          <Comments />
           <RightColumn changes={changes} conflicts={conflictList} />
           {small ? <MobileControls mode={mode} onMode={switchMode} /> : <Toolbar mode={mode} onMode={switchMode} />}
           {s.calendarOpen && <CalendarDock />}
