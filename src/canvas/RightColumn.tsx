@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, ChevronUp, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, Loader2, Search, X } from 'lucide-react';
+import { useReactFlow } from '@xyflow/react';
+import { KindIcon } from './icons';
+import { kindLabel } from '../store/logic';
 import { useApp } from '../store/app';
 import type { Change, Conflict } from '../store/logic';
 import { Inspector } from './Inspector';
@@ -26,7 +29,7 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
   return (
     <div className="right-col" ref={ref}>
       {showPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
-      {!s.dzOpen && (s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
+      {!s.dzOpen && (s.canvasSearch ? <CanvasSearch /> : s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
     </div>
   );
 }
@@ -106,6 +109,52 @@ function Overview({ collapsed, onToggle }: { collapsed: boolean; onToggle: () =>
           </div>
         </button>
       )}
+    </div>
+  );
+}
+
+/** Canvas search: takes the place of the Overview. Clicking a result moves the canvas to it and centres it. */
+function CanvasSearch() {
+  const s = useApp();
+  const rf = useReactFlow();
+  const [q, setQ] = useState('');
+  const cfg = s.mode === 'edition' ? s.draft : s.applied;
+  const groupName = (id?: string) => cfg.groups.find((g) => g.id === id)?.name;
+  const all = [
+    ...cfg.groups.map((g) => ({ id: g.id, node: g.id, name: g.name, kind: 'group' as const, sub: `Group · ${cfg.accounts.filter((a) => a.groupId === g.id).length} accounts` })),
+    ...cfg.accounts.map((a) => ({ id: a.id, node: a.groupId ?? a.id, name: a.name, kind: 'account' as const, sub: a.groupId ? `Account · in ${groupName(a.groupId)}` : `Account · ${a.platform}` })),
+    ...cfg.automations.map((a) => ({ id: a.id, node: a.id, name: a.name, kind: a.kind, sub: kindLabel[a.kind] })),
+  ];
+  const items = all.filter((x) => `${x.name} ${x.sub}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const go = (x: (typeof all)[number]) => {
+    const n = rf.getInternalNode(x.node);
+    if (n) {
+      const w = n.measured.width ?? 200, h = n.measured.height ?? 60;
+      const zoom = Math.max(rf.getZoom(), 0.9);
+      const shift = window.innerWidth > 1194 ? 150 / zoom : 0; // keep it clear of this panel
+      rf.setCenter(n.internals.positionAbsolute.x + w / 2 + shift, n.internals.positionAbsolute.y + h / 2, { zoom, duration: 500 });
+    }
+    s.select({ kind: 'node', id: x.id });
+  };
+  const sel = s.selection?.kind === 'node' ? s.selection.id : null;
+  return (
+    <div className="overview csearch">
+      <div className="csearch-hd">
+        <Search size={16} strokeWidth={1} />
+        <input autoFocus placeholder="Search the canvas" value={q} onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && items[0]) go(items[0]); if (e.key === 'Escape') s.setCanvasSearch(false); }} />
+        <button className="icon-btn" aria-label="Close search" title="Close (Esc)" onClick={() => s.setCanvasSearch(false)}><X size={18} strokeWidth={1} /></button>
+      </div>
+      <div className="csearch-list">
+        {items.map((x) => (
+          <button key={x.id} className={`csearch-row${sel === x.id ? ' on' : ''}`} onClick={() => go(x)}>
+            <KindIcon kind={x.kind} size={16} />
+            <span className="t"><span className="n">{x.name}</span><span className="d">{x.sub}</span></span>
+          </button>
+        ))}
+        {!items.length && <div className="help" style={{ padding: '10px 8px' }}>Nothing matches "{q}".</div>}
+      </div>
+      <div className="help" style={{ padding: '8px 4px 0' }}>{items.length} of {all.length} elements · click one to go to it</div>
     </div>
   );
 }

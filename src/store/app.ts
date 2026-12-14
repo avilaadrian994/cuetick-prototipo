@@ -31,6 +31,8 @@ interface State {
   tool: 'pan' | 'select' | 'comment';
   comments: CommentThread[];
   openComment: string | null;
+  canvasSearch: boolean;
+  setCanvasSearch: (b: boolean) => void;
   commentDraft: { x: number; y: number; nodeId?: string } | null;
   setCommentDraft: (d: { x: number; y: number; nodeId?: string } | null) => void;
   setOpenComment: (id: string | null) => void;
@@ -106,6 +108,7 @@ const initial = () => ({
   applyError: null,
   tool: 'select' as 'pan' | 'select' | 'comment',
   openComment: null as string | null,
+  canvasSearch: false,
   commentDraft: null as { x: number; y: number; nodeId?: string } | null,
   comments: [{ id: 'c-demo', x: 262, y: -8, nodeId: 'g-ic', resolved: false, msgs: [
     { id: 'c-demo-1', author: 'Alex Rivera', text: 'Should live-scalp stay in this group while it is disconnected?', at: Date.now() - 1000 * 60 * 60 * 3 },
@@ -149,6 +152,7 @@ export const useApp = create<State>()(
       setConnecting: (connecting) => set({ connecting }),
       setDraggingAccount: (draggingAccount) => set({ draggingAccount }),
       setTool: (tool) => set({ tool }),
+      setCanvasSearch: (canvasSearch) => set({ canvasSearch }),
       setOpenComment: (openComment) => set({ openComment, commentDraft: null }),
       setCommentDraft: (commentDraft) => set({ commentDraft, openComment: null }),
       addComment: ({ x, y, nodeId, text }) => {
