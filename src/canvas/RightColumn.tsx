@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useBp } from '../shell/useBp';
 import { ChevronDown, ChevronRight, ChevronUp, Loader2, Search, X } from 'lucide-react';
 import { useReactFlow } from '@xyflow/react';
 import { KindIcon } from './icons';
@@ -14,6 +15,29 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
   const [ovC, setOvC] = useState(false);
   const showPill = s.mode === 'edition' && (changes.length > 0 || !!s.applyError);
   const ref = useRef<HTMLDivElement>(null);
+  const bp = useBp();
+  const floatPill = bp === 'desk' || bp === 'tab';
+  // Desktop and tablet: the unapplied-changes bar floats centred in the free space between the elements palette
+  // (left) and the right-hand card (Overview, Inspector, search or comments). On tablet that card sits at the bottom,
+  // so the right bound is the canvas edge.
+  const [pillPos, setPillPos] = useState<{ left: number; maxW: number } | null>(null);
+  const place = () => {
+    const col = ref.current; const cv = col?.parentElement; if (!col || !cv) return;
+    const box = cv.getBoundingClientRect();
+    const rail = cv.querySelector('.palette .rail')?.getBoundingClientRect();
+    const card = bp === 'desk' ? col.firstElementChild?.getBoundingClientRect() : undefined;
+    const l = rail ? rail.right - box.left : 0;
+    const r = card && card.width ? card.left - box.left : box.width;
+    const left = Math.round((l + r) / 2), maxW = Math.max(240, Math.round(r - l - 32));
+    setPillPos((p) => (p && p.left === left && p.maxW === maxW ? p : { left, maxW }));
+  };
+  useLayoutEffect(place);
+  useEffect(() => {
+    const col = ref.current; const cv = col?.parentElement; if (!col || !cv) return;
+    const ro = new ResizeObserver(() => place());
+    ro.observe(cv); ro.observe(col);
+    return () => ro.disconnect();
+  });
   // Phone: tell the Danger Zone and the + button how tall the bottom sheet is. Landscape: how wide the side panel is.
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -28,10 +52,17 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
     return () => { ro.disconnect(); root.style.setProperty('--sheet-h', '0px'); root.style.setProperty('--panel-w', '0px'); };
   }, []);
   return (
+    <>
+    {showPill && floatPill && (
+      <div className="upill-float" style={pillPos ? { left: pillPos.left, maxWidth: pillPos.maxW } : { visibility: 'hidden' }}>
+        <UnappliedPill changes={changes} conflicts={conflicts} />
+      </div>
+    )}
     <div className="right-col" ref={ref}>
-      {showPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
+      {showPill && !floatPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
       {!s.dzOpen && (s.tool === 'comment' ? <CommentsPanel /> : s.canvasSearch ? <CanvasSearch /> : s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
     </div>
+    </>
   );
 }
 
