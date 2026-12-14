@@ -382,9 +382,6 @@ function CanvasInner() {
         <div className="ghost" style={{ left: accDrag.x - 40, top: accDrag.y - 24 }}>
           <KindIcon kind="account" size={16} />
           <div><div style={{ fontSize: 13, fontWeight: 500 }}>{dragAcc.name}</div><div style={{ fontSize: 10.5, color: 'var(--c-5e686d)' }}>{dragAcc.platform} · {dragAcc.server}</div></div>
-          <span className="hint-lbl" style={{ left: '100%', marginLeft: 12, color: accDrag.over ? (accountDrag?.valid.has(accDrag.over) ? 'var(--green-d)' : 'var(--red-d)') : 'var(--text2)' }}>
-            {accDrag.over ? (accountDrag?.valid.has(accDrag.over) ? 'Drop to move here' : 'Not allowed here') : dragAcc.groupId ? 'Drop on the canvas to take it out of the group' : 'Drop on a group'}
-          </span>
         </div>
       )}
       {movePrompt && (

@@ -118,8 +118,6 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
         </div>
       )}
       {g.collapsed && <div className="help" style={{ padding: '0 10px 2px' }}>{accounts.length} accounts hidden</div>}
-      {ad?.over === g.id && <span className="hint-lbl ok" style={{ left: '100%', top: 20, marginLeft: 14 }}>Move here</span>}
-      {ad && !ad.valid.has(g.id) && ad.over === g.id && <span className="hint-lbl bad" style={{ left: '100%', top: 20, marginLeft: 14 }}>Different platform</span>}
     </div>
   );
 });
