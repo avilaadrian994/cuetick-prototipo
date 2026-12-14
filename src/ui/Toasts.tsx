@@ -1,11 +1,12 @@
 import { X } from 'lucide-react';
 import { useApp } from '../store/app';
 
-export function Toasts({ top = 24 }: { top?: number }) {
+/** inline: rendered inside the Canvas floating stack, under the unapplied-changes bar and on the same centre. */
+export function Toasts({ top = 24, inline }: { top?: number; inline?: boolean }) {
   const toasts = useApp((s) => s.toasts);
   const dismiss = useApp((s) => s.dismissToast);
   return (
-    <div className="toasts" style={{ top }}>
+    <div className={`toasts${inline ? ' inline' : ''}`} style={inline ? undefined : { top }}>
       {toasts.map((t) => (
         <div key={t.id} className={`toast ${t.tone}`}>
           <div style={{ flex: 1 }}>

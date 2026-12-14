@@ -375,7 +375,7 @@ function CanvasInner() {
           <RightColumn changes={changes} conflicts={conflictList} />
           {small ? <MobileControls mode={mode} onMode={switchMode} /> : <Toolbar mode={mode} onMode={switchMode} />}
           {s.calendarOpen && <CalendarDock />}
-          <Toasts />
+          {small && <Toasts />}
         </div>
       </div>
       {dragAcc && accDrag && (
