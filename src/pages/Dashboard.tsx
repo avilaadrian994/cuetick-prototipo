@@ -189,7 +189,7 @@ export default function Dashboard() {
     <>
       <Topbar crumb="Dashboard" />
       <div className="content">
-        <div className="page" style={{ maxWidth: 1500 }}>
+        <div className="page" style={{ maxWidth: 1856, marginInline: "auto" }}>
           <div ref={pickRef} style={{ position: 'relative', display: 'inline-block', marginBottom: 20 }}>
             <button className="card row" style={{ padding: '10px 14px', gap: 12, minWidth: 300, cursor: 'pointer', textAlign: 'left' }} onClick={() => setPickOpen(!pickOpen)}>
               <Wallet size={18} strokeWidth={1} />
