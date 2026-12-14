@@ -302,7 +302,7 @@ export default function Dashboard() {
                     </div>
                     <div className="help" style={{ fontSize: 13, marginTop: 4 }}>Only trades managed by Cuetick.</div>
                   </div>
-                  <div className="row" style={{ gap: 10 }}>
+                  <div className="row trade-filters" style={{ gap: 10 }}>
                     <DateFilter v={dateF} set={setDateF} />
                     <SymbolFilter v={symF} set={setSymF} />
                     <OriginFilter v={originF} set={setOriginF} />
@@ -314,13 +314,15 @@ export default function Dashboard() {
                     {shown.map((t) => {
                       const isOpen = openRow === t.id;
                       return [
-                        <tr key={t.id} className={isOpen ? 'open' : ''}>
-                          <td>{fmtD(t.at)}, <span style={{ color: 'var(--muted)' }}>{t.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></td>
+                        <tr key={t.id} className={`row-click${isOpen ? ' open' : ''}`} tabIndex={0} aria-expanded={isOpen}
+                          onClick={(e) => { if ((e.target as HTMLElement).closest('a, input, select')) return; setOpenRow(isOpen ? null : t.id); }}
+                          onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setOpenRow(isOpen ? null : t.id); } }}>
+                          <td className="td-date">{fmtD(t.at)}<span className="sep">, </span><span className="tm" style={{ color: 'var(--muted)' }}>{t.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></td>
                           <td style={{ fontWeight: 500 }}>{t.sym}</td>
                           <td><span className={`trade-tag ${t.dir === 'Buy' ? 'buy' : t.dir === 'Sell' ? 'sell' : 'other'}`}>{t.order}</span></td>
                           <td><span style={{ color: 'var(--muted)' }}>{t.otype} · </span>{t.oname}</td>
-                          <td><button className={`exec ${t.exec.toLowerCase()}${isOpen ? ' on' : ''}`} onClick={() => setOpenRow(isOpen ? null : t.id)}><span className="d" />{t.exec}{isOpen ? <ChevronUp size={13} strokeWidth={1.5} /> : <ChevronDown size={13} strokeWidth={1.5} />}</button></td>
-                          <td style={{ textAlign: 'right', fontWeight: t.pnl === null ? 400 : 500 }} className={t.pnl === null ? '' : t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}>{t.pnl === null ? <span style={{ color: 'var(--hint)' }}>-</span> : `${signed(t.pnl)} ${cur}`}</td>
+                          <td><button className={`exec ${t.exec.toLowerCase()}${isOpen ? ' on' : ''}`} tabIndex={-1} aria-hidden><span className="d" />{t.exec}{isOpen ? <ChevronUp size={13} strokeWidth={1.5} /> : <ChevronDown size={13} strokeWidth={1.5} />}</button></td>
+                          <td style={{ textAlign: 'right', fontWeight: t.pnl === null ? 400 : 500 }} className={t.pnl === null ? '' : t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}><span className="pnl-cell">{t.pnl === null ? <span style={{ color: 'var(--hint)' }}>-</span> : `${signed(t.pnl)} ${cur}`}<span className="only-compact row-chev">{isOpen ? <ChevronUp size={16} strokeWidth={1} /> : <ChevronDown size={16} strokeWidth={1} />}</span></span></td>
                         </tr>,
                         isOpen && <tr key={`${t.id}-d`} className="detail"><td colSpan={6}><Detail t={t} /></td></tr>,
                       ];
@@ -364,13 +366,24 @@ function Detail({ t }: { t: Trade }) {
     fields.push(['Volume', `${t.vol.toFixed(2)} lots`], [`Entry · ${t.entry.t}`, fmtPx(t.entry.p)]);
     fields.push([t.exit ? `Exit · ${t.exit.t}` : 'Exit', t.exit ? fmtPx(t.exit.p) : '-'], ['TP', t.tp ? fmtPx(t.tp) : '-'], ['SL', t.sl ? fmtPx(t.sl) : '-']);
   }
+  // Wraps instead of overflowing: fields share the width in a grid, the note and the ticket go on their own line when
+  // there is no room. Origin and Execution show here when the table hides their columns (tablet and phone).
   return (
-    <div className="row" style={{ alignItems: 'center', gap: 0, padding: '4px 0 6px' }}>
-      {fields.length > 0 && fields.map(([l, v]) => <div key={l} style={{ width: l === 'SL' ? 160 : 220 }}><div className="help" style={{ fontSize: 12 }}>{l}</div><div style={{ fontSize: 14, fontWeight: 500, color: v === '-' ? 'var(--hint)' : undefined, marginTop: 4 }}>{v}</div></div>)}
-      {t.note && <div style={{ fontSize: 14, color: 'var(--text)', flex: fields.length ? undefined : 1 }}>{t.note}</div>}
-      {t.exec === 'Pending' && <div className="help" style={{ fontSize: 13, marginLeft: 8 }}>Waiting for the broker to confirm.</div>}
-      <div style={{ flex: 1 }} />
-      {t.ticket && <button className="btn" style={{ fontWeight: 400 }} onClick={() => { navigator.clipboard?.writeText(String(t.ticket)); s.toast({ tone: 'success', title: 'Ticket copied', detail: String(t.ticket) }); }}><span className="help" style={{ fontSize: 13 }}>Ticket</span>{t.ticket}<Copy size={14} strokeWidth={1} /></button>}
+    <div className="trade-detail">
+      <div className="only-compact td-meta">
+        <span className={`exec ${t.exec.toLowerCase()}`}><span className="d" />{t.exec}</span>
+        <span className={`only-phone trade-tag ${t.dir === 'Buy' ? 'buy' : t.dir === 'Sell' ? 'sell' : 'other'}`}>{t.order}</span>
+        <span><span style={{ color: 'var(--muted)' }}>{t.otype} · </span>{t.oname}</span>
+      </div>
+      {fields.length > 0 && <div className="td-fields">{fields.map(([l, v]) => <div key={l}><div className="help" style={{ fontSize: 12 }}>{l}</div><div style={{ fontSize: 14, fontWeight: 500, color: v === '-' ? 'var(--hint)' : undefined, marginTop: 4 }}>{v}</div></div>)}</div>}
+      {(t.note || t.exec === 'Pending' || t.ticket) && (
+        <div className="td-foot">
+          {t.note && <div style={{ fontSize: 14, color: 'var(--text)' }}>{t.note}</div>}
+          {t.exec === 'Pending' && <div className="help" style={{ fontSize: 13 }}>Waiting for the broker to confirm.</div>}
+          <div style={{ flex: 1 }} />
+          {t.ticket && <button className="btn" style={{ fontWeight: 400 }} onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(String(t.ticket)); s.toast({ tone: 'success', title: 'Ticket copied', detail: String(t.ticket) }); }}><span className="help" style={{ fontSize: 13 }}>Ticket</span>{t.ticket}<Copy size={14} strokeWidth={1} /></button>}
+        </div>
+      )}
     </div>
   );
 }

@@ -236,3 +236,35 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 36px; 
   background-repeat: no-repeat !important; background-position: right 12px center !important; background-size: 16px 16px !important; }
 :root[data-theme="dark"] select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238FA3A8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; }
 select.input:disabled { cursor: default; }
+
+/* Trades: the whole row opens its detail; the detail wraps at any width */
+.tbl.trades tr.row-click { cursor: pointer; }
+.tbl.trades tr.row-click:hover td { background: var(--c-f6f8f9); }
+.tbl.trades tr.row-click:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+.tbl.trades .exec[aria-hidden] { pointer-events: none; }
+.pnl-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.only-compact { display: none !important; }
+.bp-tab .only-compact, .bp-phone .only-compact, .bp-land .only-compact { display: flex !important; }
+.row-chev { color: var(--text2); }
+.trade-detail { display: grid; gap: 14px; padding: 4px 0 6px; }
+.td-meta { align-items: center; gap: 12px; flex-wrap: wrap; font-size: 14px; }
+.td-meta .exec { cursor: default; }
+.td-fields { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 16px; }
+.td-fields > div { min-width: 0; overflow-wrap: anywhere; }
+.td-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bp-tab .td-fields, .bp-land .td-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bp-phone .td-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.only-phone { display: none !important; }
+.bp-phone .only-phone { display: inline-flex !important; }
+/* Phone: the trade type moves into the detail, the date stacks over the time and nothing wraps mid-value */
+.bp-phone .tbl.trades th:nth-child(3), .bp-phone .tbl.trades td:nth-child(3) { display: none; }
+.bp-phone .tbl.trades th { white-space: nowrap; }
+.bp-phone .tbl.trades .td-date { white-space: nowrap; line-height: 1.35; }
+.bp-phone .tbl.trades .td-date .sep { display: none; }
+.bp-phone .tbl.trades .td-date .tm { display: block; font-size: 12px; }
+.bp-phone .tbl.trades .pnl-cell { white-space: nowrap; }
+.bp-phone .tbl.trades tr:not(.detail) td { height: 60px; }
+.bp-phone .trade-filters { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+.bp-phone .trade-filters > :last-child { grid-column: 1 / -1; }
+.bp-phone .trade-filters > * { min-width: 0; }
+.bp-phone .trade-filters .btn { width: 100% !important; }
