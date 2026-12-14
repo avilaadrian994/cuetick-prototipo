@@ -6,6 +6,7 @@ import { kindLabel } from '../store/logic';
 import { useApp } from '../store/app';
 import type { Change, Conflict } from '../store/logic';
 import { Inspector } from './Inspector';
+import { CommentsPanel } from './Comments';
 
 export function RightColumn({ changes, conflicts }: { changes: Change[]; conflicts: Conflict[] }) {
   const s = useApp();
@@ -29,7 +30,7 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
   return (
     <div className="right-col" ref={ref}>
       {showPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
-      {!s.dzOpen && (s.canvasSearch ? <CanvasSearch /> : s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
+      {!s.dzOpen && (s.tool === 'comment' ? <CommentsPanel /> : s.canvasSearch ? <CanvasSearch /> : s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
     </div>
   );
 }
