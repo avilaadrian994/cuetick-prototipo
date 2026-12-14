@@ -256,6 +256,7 @@ function CanvasInner() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y' && st.mode === 'edition') { e.preventDefault(); st.redo(); }
       if (e.key === 'Escape' && (st.openComment || st.commentDraft)) { st.setOpenComment(null); return; }
       if (e.key === 'Escape' && st.tool === 'comment') { st.setTool('select'); return; }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); st.setCanvasSearch(!st.canvasSearch); return; }
       if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'c') st.setTool(st.tool === 'comment' ? 'select' : 'comment');
       if (e.key === 'Escape') { st.select(null); setNodes((nds) => nds.map((n) => (n.selected ? { ...n, selected: false } : n))); }
       if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'v') st.setTool('select');
@@ -289,7 +290,7 @@ function CanvasInner() {
 
   return (
     <CanvasCtx.Provider value={ctx}>
-      <Topbar crumb="Canvas" sub={selName} search right={
+      <Topbar crumb="Canvas" sub={selName} search searchOn={s.canvasSearch} onSearch={() => s.setCanvasSearch(!s.canvasSearch)} right={
         <button className={`btn${s.calendarOpen ? ' dark' : ''}`} onClick={() => s.setCalendarOpen(!s.calendarOpen)}><CalendarDays size={16} strokeWidth={1} />Calendar</button>
       } />
       <div className="content">
