@@ -44,7 +44,7 @@ export function Toolbar({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => voi
 }
 
 /** Move (arrow) is the main tool: drag on empty canvas draws a selection box, Shift-click adds to the selection,
- *  scroll or Space + drag pans, Ctrl/pinch zooms. The Hand tool stays in the menu for careful panning only. */
+ *  Space + drag pans, the wheel or pinch zooms. The Hand tool stays in the menu for careful panning only. */
 function PointerTool() {
   const s = useApp();
   const [open, setOpen] = useState(false);
