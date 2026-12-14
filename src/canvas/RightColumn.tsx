@@ -7,6 +7,7 @@ import { kindLabel } from '../store/logic';
 import { useApp } from '../store/app';
 import type { Change, Conflict } from '../store/logic';
 import { Inspector } from './Inspector';
+import { Toasts } from '../ui/Toasts';
 import { CommentsPanel } from './Comments';
 
 export function RightColumn({ changes, conflicts }: { changes: Change[]; conflicts: Conflict[] }) {
@@ -17,7 +18,7 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
   const ref = useRef<HTMLDivElement>(null);
   const bp = useBp();
   const floatPill = bp === 'desk' || bp === 'tab';
-  // Desktop and tablet: the unapplied-changes bar floats centred in the free space between the elements palette
+  // Desktop and tablet: the unapplied-changes bar and the toasts below it float centred in the free space between the elements palette
   // (left) and the right-hand card (Overview, Inspector, search or comments). On tablet that card sits at the bottom,
   // so the right bound is the canvas edge.
   const [pillPos, setPillPos] = useState<{ left: number; maxW: number } | null>(null);
@@ -53,9 +54,10 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
   }, []);
   return (
     <>
-    {showPill && floatPill && (
+    {floatPill && (
       <div className="upill-float" style={pillPos ? { left: pillPos.left, maxWidth: pillPos.maxW } : { visibility: 'hidden' }}>
-        <UnappliedPill changes={changes} conflicts={conflicts} />
+        {showPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
+        <Toasts inline />
       </div>
     )}
     <div className="right-col" ref={ref}>
