@@ -13,7 +13,7 @@ export function AuthFrame({ children, note }: { children: React.ReactNode; note?
       <Plexus />
       <Logo size={30} />
       <div className="acard">{children}</div>
-      <div className="foot">CueTick · Access by invitation</div>
+      <div className="foot">Cuetick · Access by invitation</div>
       {note && <div className="proto-note">{note}</div>}
     </div>
   );
@@ -48,7 +48,7 @@ export function Login() {
   };
   return (
     <AuthFrame note={<ProtoNote />}>
-      <h1>Sign in to CueTick</h1>
+      <h1>Sign in to Cuetick</h1>
       {locked ? (
         <>
           <div className="attn" style={{ margin: '16px 0', background: 'var(--amber-bg)' }}><Clock size={16} color="var(--amber)" style={{ marginTop: 2 }} /><div><div className="t">Too many tries</div><div className="help" style={{ color: 'var(--text2)' }}>For your accounts' safety, sign-in is paused. Try again in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} or reset your password.</div></div></div>

@@ -8,7 +8,7 @@ import { useTour } from '../shell/Tour';
 
 type Topic = { i: typeof Compass; t: string; guides: string[] };
 const topics: Topic[] = [
-  { i: Compass, t: 'Getting started', guides: ['Sign in for the first time', 'Find your way around CueTick', 'Edition and Action', 'Apply or discard changes'] },
+  { i: Compass, t: 'Getting started', guides: ['Sign in for the first time', 'Find your way around Cuetick', 'Edition and Action', 'Apply or discard changes'] },
   { i: Wallet, t: 'Accounts and groups', guides: ['Add an MT5 account', 'Create a group of accounts', 'Move an account to another group', 'Reconnect an account', 'Match symbols between brokers'] },
   { i: Bot, t: 'Bots and signals', guides: ['Link a bot to a group', 'Start and stop a bot', 'Link a signal to an account', 'Install a new bot version'] },
   { i: CalendarDays, t: 'Calendars', guides: ['Add a rule to a calendar', 'Block new orders for a while', 'Flatten before the weekend'] },
@@ -39,7 +39,7 @@ export default function Help() {
   const results = q ? [...allGuides.filter(({ g }) => g.toLowerCase().includes(q.toLowerCase())).map(({ g, topic }) => ({ t: g, k: 'Guide', topic })), ...faq.filter(([a, b]) => (a + b).toLowerCase().includes(q.toLowerCase())).map(([a]) => ({ t: a, k: 'Question', topic: '' }))] : [];
   const openGuide = (guide: string, topic: string) => { setQ(''); setView({ kind: 'guide', guide, topic }); };
   const ch = channel === 'suggest'
-    ? { title: 'Suggest something', ph: 'What would make CueTick better for you?', done: 'Thanks for the suggestion' }
+    ? { title: 'Suggest something', ph: 'What would make Cuetick better for you?', done: 'Thanks for the suggestion' }
     : { title: 'Report a problem', ph: 'What happened, and what were you trying to do?', done: 'Problem reported' };
   const closeForm = () => { setChannel(null); setMsg(''); setFiles([]); };
 
@@ -47,11 +47,11 @@ export default function Help() {
     <>
       <Topbar crumb="Help" />
       <div className="content">
-        <div className="help-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 760px) 360px', gap: 24, padding: '36px 32px 80px', justifyContent: 'center' }}>
+        <div className="help-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 760px) 360px', gap: 16, padding: '36px 32px 80px', justifyContent: 'center' }}>
           <div>
             {view.kind === 'guide' ? <Guide v={view} back={(t) => setView(t ? { kind: 'topic', topic: t } : { kind: 'home' })} /> : (
               <>
-                <h1 style={{ fontSize: 28, margin: '0 0 18px', fontWeight: 700 }}>How can we help?</h1>
+                <h1 style={{ fontSize: 28, lineHeight: '34px', margin: '0 0 18px', fontWeight: 700 }}>How can we help?</h1>
                 <div className="row card" style={{ padding: '0 14px', boxShadow: 'none' }}><Search size={17} strokeWidth={1} /><input className="input" style={{ border: 0, boxShadow: 'none', height: 46 }} placeholder="Search guides and questions" value={q} onChange={(e) => setQ(e.target.value)} />{q && <button className="icon-btn" onClick={() => setQ('')}><X size={15} /></button>}</div>
                 {q ? (
                   <div style={{ marginTop: 22 }}>
@@ -94,7 +94,7 @@ export default function Help() {
               </>
             )}
           </div>
-          <div style={{ display: 'grid', gap: 14, alignContent: 'start', marginTop: view.kind === 'guide' ? 44 : 74 }}>
+          <div style={{ display: 'grid', gap: 14, alignContent: 'start', marginTop: view.kind === 'guide' ? 44 : 52 }}>
             {view.kind === 'guide' && view.guide === 'Link a bot to a group' ? (
               <>
                 <div className="card" style={{ padding: 18 }}>
@@ -109,7 +109,7 @@ export default function Help() {
             ) : (
               <>
                 <div className="card" style={{ padding: 18 }}>
-                  <b style={{ fontSize: 15 }}>CueTick tour</b>
+                  <b style={{ fontSize: 15 }}>Cuetick tour</b>
                   <p className="help" style={{ color: 'var(--text2)' }}>Explore the Dashboard, Canvas and Settings in a few steps. About 2 minutes.</p>
                   <button className="btn" onClick={startTour}><Play size={14} strokeWidth={1} />Start tour</button>
                 </div>

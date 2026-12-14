@@ -40,7 +40,7 @@ function TimeZone() {
   return (
     <div className="sheet">
       <div className="field">
-        <label className="lbl-row">Time zone<Tip>CueTick uses one time zone. Calendar rules run at these local times, and the Dashboard dates its days and trades with it.</Tip></label>
+        <label className="lbl-row">Time zone<Tip>Cuetick uses one time zone. Calendar rules run at these local times, and the Dashboard dates its days and trades with it.</Tip></label>
         <select className="input" value={s.settings.tz} onChange={(e) => setPending(e.target.value)}>
           {ZONES.map(([z, o]) => <option key={z} value={z}>({o}) {z}</option>)}
         </select>

@@ -10,10 +10,10 @@ export const useTour = create<{ step: number | null; start: () => void; go: (n: 
 }));
 
 const STEPS: { to: string; t: string; d: string }[] = [
-  { to: '/help', t: 'Welcome to CueTick', d: 'A quick look at the places you will use most: the Dashboard, the Canvas, Settings and Help. It takes about two minutes and you can leave at any step.' },
+  { to: '/help', t: 'Welcome to Cuetick', d: 'A quick look at the places you will use most: the Dashboard, the Canvas, Settings and Help. It takes about two minutes and you can leave at any step.' },
   { to: '/dashboard', t: 'Your account at a glance', d: 'Pick one account at the top. Balance, equity, win rate and the rest update on their own, and the calendar and trades below follow the same account.' },
   { to: '/canvas', t: 'Set up what will happen', d: 'The Canvas holds your groups, accounts, bots, signals, calendars and trade stations. Work in Edition, then press Apply; switch to Action to operate.' },
-  { to: '/settings/time-zone', t: 'Settings', d: 'Choose the time zone CueTick uses for calendars and the Dashboard, and connect Telegram to get alerts and act from the chat.' },
+  { to: '/settings/time-zone', t: 'Settings', d: 'Choose the time zone Cuetick uses for calendars and the Dashboard, and connect Telegram to get alerts and act from the chat.' },
   { to: '/help', t: 'Help and Danger Zone', d: 'Find guides and common questions here, or send feedback. The red button at the bottom right is the Danger Zone: it stops everything at once from any view.' },
 ];
 
