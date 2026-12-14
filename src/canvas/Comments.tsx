@@ -59,7 +59,8 @@ function Card({ at, children }: { at: { left: number; top: number }; children: R
   useEffect(() => {
     const el = ref.current; const box = el?.parentElement?.getBoundingClientRect(); if (!el || !box) return;
     const w = el.offsetWidth, h = el.offsetHeight;
-    const panel = document.querySelector('.right-col > .cpanel')?.getBoundingClientRect();
+    // Keep the open thread clear of the right column (comments panel and inspector).
+    const panel = document.querySelector('.right-col')?.getBoundingClientRect();
     const maxRight = panel && panel.left > box.left + box.width / 2 ? panel.left - box.left - 12 : box.width - 16;
     let left = at.left + 44, top = at.top - 36;
     if (left + w > maxRight) left = at.left - w - 12;
