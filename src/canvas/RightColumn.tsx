@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { useBp } from '../shell/useBp';
+import type { Bp } from '../shell/useBp';
 import { ChevronDown, ChevronUp, Loader2, Search, X } from 'lucide-react';
 import { useReactFlow } from '@xyflow/react';
 import { KindIcon } from './icons';
@@ -54,6 +56,8 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
     ro.observe(el);
     return () => { ro.disconnect(); root.style.setProperty('--sheet-h', '0px'); root.style.setProperty('--panel-w', '0px'); };
   }, []);
+  const card = noteSheet ? 'notes' : s.tool === 'note' ? 'notes' : s.canvasSearch ? 'search' : s.selection ? `${s.mode} ${s.selection.id}` : s.calendarOpen ? '' : 'overview';
+  useDockSpace(ref, s.calendarOpen, card, bp);
   return (
     <>
     {floatPill && (
@@ -64,10 +68,40 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
     )}
     <div className="right-col" ref={ref}>
       {showPill && !floatPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
-      {!s.dzOpen && (noteSheet ? <NoteSheet /> : s.tool === 'note' ? <NotesPanel /> : s.canvasSearch ? <CanvasSearch /> : s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
+      {!s.dzOpen && !(s.calendarOpen && !floatPill) && (noteSheet ? <NoteSheet /> : s.tool === 'note' ? <NotesPanel /> : s.canvasSearch ? <CanvasSearch /> : s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : !s.calendarOpen && <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
     </div>
     </>
   );
+}
+
+/** Calendar preview and the right-hand card share the canvas (R118). The bottom controls and the Danger Zone rise with the preview (D27).
+    If the card fits above it, the preview keeps the full width. If not, it gives up the column once per selection, as long as 1080 px are left.
+    Otherwise the card stays above, with its own scroll. */
+function useDockSpace(ref: RefObject<HTMLDivElement | null>, open: boolean, card: string, bp: Bp) {
+  const gave = useRef('');
+  useLayoutEffect(() => {
+    const col = ref.current; const cv = col?.parentElement; if (!col || !cv) return;
+    const root = document.documentElement.style;
+    const measure = () => {
+      const wide = bp === 'desk'; const on = open && (wide || bp === 'tab');
+      const h = Math.min(395, Math.round(window.innerHeight * 0.44)); const dock = on ? h + 12 : 0;
+      root.setProperty('--dock-h', `${h}px`); root.setProperty('--dock', `${dock}px`);
+      if (!on || !wide) { gave.current = ''; root.setProperty('--dock-r', '0px'); root.removeProperty('--panel-off'); return; }
+      const el = card ? col.firstElementChild as HTMLElement | null : null;
+      const need = el ? el.offsetWidth + 16 : 0; const room = cv.clientWidth - 48 - need >= 1080;
+      if (gave.current && (gave.current !== card || !room)) gave.current = '';
+      root.setProperty('--panel-off', `${dock + 112}px`);
+      if (!gave.current && el && room && el.scrollHeight > el.clientHeight + 1) gave.current = card;
+      if (gave.current) root.setProperty('--panel-off', '48px');
+      // While the Danger Zone hides the card, the preview keeps the width it had.
+      if (!gave.current || el) root.setProperty('--dock-r', gave.current ? `${need}px` : '0px');
+    };
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(col); ro.observe(cv);
+    if (col.firstElementChild) ro.observe(col.firstElementChild);
+    return () => ro.disconnect();
+  }, [ref, open, card, bp]);
+  useEffect(() => () => { const r = document.documentElement.style; ['--dock', '--dock-r', '--dock-h', '--panel-off'].forEach((v) => r.removeProperty(v)); }, []);
 }
 
 function UnappliedPill({ changes, conflicts }: { changes: Change[]; conflicts: Conflict[] }) {

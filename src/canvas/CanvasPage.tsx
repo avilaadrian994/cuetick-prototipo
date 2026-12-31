@@ -352,12 +352,6 @@ function CanvasInner() {
     s.setMode(m);
   };
 
-  // With the calendar dock open, the bottom controls and the Danger Zone rise together (D27).
-  useEffect(() => {
-    document.documentElement.style.setProperty('--dock', s.calendarOpen && !small ? '302px' : '0px');
-    return () => { document.documentElement.style.setProperty('--dock', '0px'); };
-  }, [s.calendarOpen, small]);
-
   const dragAcc = accDrag ? s.draft.accounts.find((a) => a.id === accDrag.accId) : null;
 
   return (

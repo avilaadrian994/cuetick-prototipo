@@ -67,6 +67,8 @@ export interface Automation {
   timeout?: number | string;
   // calendar
   rules?: CalendarRule[];
+  /** Calendar: its colour in Calendar preview, set once */
+  color?: number;
   // station
   unit?: 'Lots' | 'Contracts';
   confirmBeforeSubmit?: boolean;

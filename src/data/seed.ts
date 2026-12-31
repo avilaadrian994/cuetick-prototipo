@@ -19,10 +19,16 @@ export const seedConfig: Config = {
     { id: 'oanda-01', name: 'oanda-01', platform: 'OANDA', server: 'v20-Practice', login: '101-004-221', path: '', balance: 10000, equity: 10000, currency: 'USD', groupId: null, linkedSymbols: [] },
   ],
   automations: [
-    { id: 'cal-news', kind: 'calendar', name: 'High-impact news', rules: [
+    { id: 'cal-news', kind: 'calendar', name: 'High-impact news', color: 0, rules: [
       { id: 'r-nfp', name: 'NFP', enabled: true, timing: 'event', days: [], date: nextDay('Fri'), start: '14:30:00', end: '', before: 900, after: 900, actions: [{ kind: 'Block new orders', symbols: [] }] },
       { id: 'r-fomc', name: 'FOMC', enabled: true, timing: 'range', weekly: true, days: ['Wed'], start: '19:45:00', end: '20:30:00', actions: [{ kind: 'Block all trades', symbols: [] }] },
       { id: 'r-cpi', name: 'CPI', enabled: false, timing: 'event', days: [], date: nextDay('Tue'), start: '14:30:00', end: '', before: 900, after: 900, actions: [{ kind: 'Flatten', symbols: ['XAU/USD', 'NAS100'] }, { kind: 'Block all trades', symbols: [] }] },
+    ] },
+    { id: 'cal-ses', kind: 'calendar', name: 'Market sessions', color: 1, rules: [
+      { id: 'r-lon', name: 'London open', enabled: true, timing: 'range', weekly: true, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], start: '09:00:00', end: '10:00:00', actions: [{ kind: 'Block new orders', symbols: [] }] },
+      { id: 'r-fix', name: 'London fix', enabled: true, timing: 'range', weekly: true, days: ['Thu', 'Fri'], start: '14:15:00', end: '14:45:00', actions: [{ kind: 'Block new orders', symbols: [] }] },
+      { id: 'r-us', name: 'US open', enabled: true, timing: 'range', weekly: true, days: ['Thu'], start: '14:15:00', end: '15:00:00', actions: [{ kind: 'Block new orders', symbols: ['NAS100'] }] },
+      { id: 'r-end', name: 'Day close', enabled: true, timing: 'range', weekly: true, days: ['Mon', 'Tue', 'Wed', 'Thu'], start: '21:00:00', end: '21:15:00', actions: [{ kind: 'Flatten', symbols: [] }] },
     ] },
     { id: 'bot-xau', kind: 'bot', name: 'XAU Replicator', platform: 'MT5', pkg: 'XAU Replicator', version: '1.4.0', executionMode: 'Live', tradeManagement: 'Own trades', params: { lotSize: 0.5, maxOpen: 3 } },
     { id: 'ts-ny', kind: 'station', name: 'Buy at NY open', unit: 'Lots', confirmBeforeSubmit: false, destinations: [] },
@@ -38,12 +44,13 @@ export const seedConfig: Config = {
     { id: 'l6', source: 'ts-ny', target: 'a:solo-xau' },
     { id: 'l7', source: 'bot-swing', target: 'a:live-swing' },
     { id: 'l8', source: 'sig-tv', target: 'g:g-ic' },
+    { id: 'l9', source: 'cal-ses', target: 'g:g-ic' },
   ],
 };
 
 export const seedRuntime: Runtime = {
   accounts: { 'ftmo-01': 'connected', 'ftmo-02': 'connected', 'ftmo-03': 'connected', 'live-main': 'connected', 'live-swing': 'connected', 'live-scalp': 'disconnected', 'solo-xau': 'connected', 'oanda-01': 'connected' },
-  automations: { 'cal-news': 'enabled', 'bot-xau': 'running', 'ts-ny': 'enabled', 'bot-swing': 'running', 'sig-tv': 'enabled' },
+  automations: { 'cal-news': 'enabled', 'cal-ses': 'enabled', 'bot-xau': 'running', 'ts-ny': 'enabled', 'bot-swing': 'running', 'sig-tv': 'enabled' },
 };
 
 const MIN = 60_000;
@@ -63,6 +70,7 @@ export const seedLayout: Record<string, XY> = {
   'ts-ny': { x: 0, y: 300 },
   'bot-swing': { x: 0, y: 450 },
   'sig-tv': { x: 0, y: 600 },
+  'cal-ses': { x: 0, y: 750 },
   'g-ftmo': { x: 540, y: 20 },
   'g-ic': { x: 540, y: 350 },
   'solo-xau': { x: 540, y: 680 },

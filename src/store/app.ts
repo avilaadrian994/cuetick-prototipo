@@ -285,7 +285,7 @@ export const useApp = create<State>()(
         const a: Automation = { id, kind, name };
         if (kind === 'bot') Object.assign(a, { executionMode: 'Dry Run', tradeManagement: 'Own trades' });
         if (kind === 'signal') Object.assign(a, { sign: '', timeout: 2 });
-        if (kind === 'calendar') a.rules = [];
+        if (kind === 'calendar') { const used = d.automations.filter((x) => x.kind === 'calendar').map((x, n) => (x.color ?? n) % 5); a.rules = []; a.color = [0, 1, 2, 3, 4].find((n) => !used.includes(n)) ?? used.length; }
         if (kind === 'station') Object.assign(a, { unit: 'Lots', confirmBeforeSubmit: false, destinations: [] });
         get().edit((dd) => { dd.automations.push(a); });
         set((s) => ({ layout: { ...s.layout, [id]: at }, runtime: { ...s.runtime, automations: { ...s.runtime.automations, [id]: kind === 'bot' ? 'stopped' : 'disabled' } }, selection: { kind: 'node', id } }));

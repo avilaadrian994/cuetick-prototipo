@@ -61,15 +61,18 @@ export function lastTrade(ts: Ticket[]) {
   return t ? `${t.side.toUpperCase()} ${t.instrument} · ${clock(t.at)}` : '-';
 }
 
-/** Accounts an automation reaches, always open (R70). */
-export function Targets({ id, cfg }: { id: string; cfg: Config }) {
-  const select = useApp((s) => s.select);
-  const links = cfg.links.filter((l) => l.source === id);
-  const rows = links.flatMap((l) => {
+/** Accounts an automation reaches and how; also in Calendar preview. */
+export function targetRows(cfg: Config, id: string) {
+  return cfg.links.filter((l) => l.source === id).flatMap((l) => {
     const [t, tid] = splitKey(l.target); const accs = accountsOf(cfg, l.target);
     if (t === 'g' && !accs.length) return [{ k: l.id, id: tid, name: targetName(cfg, l.target), via: 'No accounts yet' }];
     return accs.map((a) => ({ k: `${l.id}${a.id}`, id: a.id, name: a.name, via: t === 'g' ? `via ${targetName(cfg, l.target)}` : 'Direct' }));
   });
+}
+/** Always open (R70). */
+export function Targets({ id, cfg }: { id: string; cfg: Config }) {
+  const select = useApp((s) => s.select);
+  const rows = targetRows(cfg, id);
   return (
     <Sec title="Targets">
       {rows.map((r) => <button key={r.k} className="kv reach" onClick={() => select({ kind: 'node', id: r.id })}><span>{r.name}</span><span>{r.via}</span></button>)}
