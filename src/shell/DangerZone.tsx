@@ -60,6 +60,16 @@ export function DangerZone() {
     return () => { ro.disconnect(); root.setProperty('--dz-h', '0px'); root.setProperty('--dz-w', '0px'); };
   }, [open]);
 
+  // A click anywhere outside closes the panel and still does its own work. Its confirmations and the notices do not count as outside.
+  // On click, not on press: on a phone the round buttons drop when the panel closes, and a press would miss them.
+  const setOpen = s.setDzOpen;
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: MouseEvent) => { if (!(e.target as Element).closest?.('.dz-panel, .dz-btn, .scrim, .toasts')) setOpen(false); };
+    window.addEventListener('click', out, true);
+    return () => window.removeEventListener('click', out, true);
+  }, [open, setOpen]);
+
   const rows = [
     { id: 'bots', kind: 'bot', label: 'Bots', n: bots.length, state: 'running', btn: 'Stop all', q: 'Stop all bots?', done: 'All bots stopped',
       why: `${plural(bots.length, 'running bot')} will stop. Open trades stay open.`, run: () => bots.forEach((b) => s.setAutoState(b.id, 'stopped')) },
