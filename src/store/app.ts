@@ -1,14 +1,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Config, Runtime, XY, Automation, Account, AccountStatus, RunState, Ticket, Want } from '../data/types';
-import { seedConfig, seedLayout, seedRuntime, seedTickets } from '../data/seed';
+import type { Config, Issue, Runtime, XY, Automation, Account, AccountStatus, RunState, Ticket, Want } from '../data/types';
+import { sampleIssues, seedConfig, seedIssues, seedLayout, seedRuntime, seedTickets } from '../data/seed';
 import { clone, conflicts, uid, canLink, diff, floating, isAlready } from './logic';
 
 export type Mode = 'edition' | 'action';
 /** Personal note on the canvas (R51): no author, thread or replies. Attached to a node, x and y are relative to it. */
 export interface Note { id: string; x: number; y: number; nodeId?: string; text: string; at: number; resolvedAt?: number }
 export type Selection = { kind: 'node' | 'edge'; id: string } | null;
-export interface Toast { id: string; tone: 'success' | 'warning' | 'error' | 'info' | 'mode'; title: string; detail?: string; lines?: { text: string; tone?: 'error' | 'ok' }[] }
+export interface Toast { id: string; tone: 'success' | 'warning' | 'error' | 'info' | 'mode'; title: string; detail?: string; lines?: { text: string; tone?: 'error' | 'ok' }[]; action?: { label: string; run: () => void } }
 
 interface AuthState { status: 'out' | 'in' | 'locked'; email: string; name: string; failed: number; lockUntil: number; password: string }
 
@@ -17,6 +17,9 @@ interface State {
   applied: Config;
   draft: Config;
   runtime: Runtime;
+  issues: Issue[];
+  /** Prototype only: pretend the connection dropped, to see what the Danger Zone does */
+  offline: boolean;
   tickets: Ticket[];
   layout: Record<string, XY>;
   past: Config[];
@@ -103,6 +106,8 @@ interface State {
   /** Closes positions (fully, or a fraction of their volume) and cancels pending orders. */
   closeTickets: (ids: string[], fraction?: number) => void;
   resetDemo: () => void;
+  setOffline: (v: boolean) => void;
+  simulateIssues: () => void;
   completeSetup: (k: string) => void;
   setSettings: (fn: (s: State['settings']) => void) => void;
 }
@@ -141,6 +146,8 @@ const initial = () => ({
   applied: clone(seedConfig),
   draft: clone(seedConfig),
   runtime: clone(seedRuntime),
+  issues: seedIssues(),
+  offline: false,
   tickets: seedTickets(),
   layout: clone(seedLayout),
   past: [] as Config[],
@@ -222,7 +229,7 @@ export const useApp = create<State>()(
       toast: (t) => {
         const id = uid('t');
         set((s) => ({ toasts: [...s.toasts.slice(-2), { ...t, id }] }));
-        setTimeout(() => get().dismissToast(id), t.tone === 'error' ? 9000 : t.tone === 'mode' ? 2500 : 5000);
+        setTimeout(() => get().dismissToast(id), t.tone === 'error' || t.action ? 12000 : t.tone === 'mode' ? 2500 : 5000);
       },
       dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
@@ -349,7 +356,7 @@ export const useApp = create<State>()(
             else if (w === 'disconnected') runtime.accounts[id] = 'disconnected';
           }
           connect = next.accounts.filter((a) => want[a.id] === 'connected' || !s.applied.accounts.some((x) => x.id === a.id)).map((a) => a.id);
-          return { applied: next, draft: clone(next), runtime, applying: false, applyError: null, past: [], future: [] };
+          return { applied: next, draft: clone(next), runtime, issues: s.issues.filter((x) => !(x.id in want)), applying: false, applyError: null, past: [], future: [] };
         });
         // new accounts connect on their own (R98)
         connect.forEach((id) => get().connectAccount(id));
@@ -372,14 +379,14 @@ export const useApp = create<State>()(
         });
       },
       patchLive: (fn) => set((s) => everywhere(s, fn)),
-      setAccountStatus: (id, st) => set((s) => ({ ...dropWants(s, [id]), runtime: { ...s.runtime, accounts: { ...s.runtime.accounts, [id]: st } } })),
+      setAccountStatus: (id, st) => set((s) => ({ ...dropWants(s, [id]), issues: s.issues.filter((x) => x.id !== id), runtime: { ...s.runtime, accounts: { ...s.runtime.accounts, [id]: st } } })),
       connectAccount: (id) => {
         get().setAccountStatus(id, 'connecting');
         setTimeout(() => {
           if (get().runtime.accounts[id] === 'connecting') set((s) => ({ runtime: { ...s.runtime, accounts: { ...s.runtime.accounts, [id]: 'connected' } } }));
         }, 1600);
       },
-      setAutoState: (id, st) => set((s) => ({ ...dropWants(s, [id]), runtime: { ...s.runtime, automations: { ...s.runtime.automations, [id]: st } } })),
+      setAutoState: (id, st) => set((s) => ({ ...dropWants(s, [id]), issues: s.issues.filter((x) => x.id !== id), runtime: { ...s.runtime, automations: { ...s.runtime.automations, [id]: st } } })),
       addTickets: (ts) => set((s) => {
         const at = Date.now();
         const tickets = [...ts.map((t, i) => ({ ...t, id: uid('t'), number: 90000000 + (at % 10000000) + i, at })), ...s.tickets];
@@ -397,13 +404,24 @@ export const useApp = create<State>()(
           syncEquity(c, tickets, hit.map((t) => t.accountId));
         }) };
       }),
+      setOffline: (offline) => set({ offline }),
+      simulateIssues: () => set((s) => {
+        const has = (id: string) => [...s.applied.accounts, ...s.applied.automations].some((x) => x.id === id);
+        const issues = sampleIssues().filter((x) => has(x.id));
+        const runtime = clone(s.runtime);
+        issues.forEach(({ id, reason }) => {
+          if (reason === 'stop') runtime.automations[id] = 'failed';
+          else runtime.accounts[id] = reason === 'permission' ? 'connected' : reason === 'reconnecting' ? 'reconnecting' : 'disconnected';
+        });
+        return { ...dropWants(s, issues.map((x) => x.id)), issues, runtime, selection: null };
+      }),
       resetDemo: () => set({ ...initial() }),
       completeSetup: (k) => set((s) => ({ setupDone: s.setupDone.includes(k) ? s.setupDone : [...s.setupDone, k] })),
       setSettings: (fn) => { const n = clone(get().settings); fn(n); set({ settings: n }); },
     }),
     {
       name: 'cuetick-proto-v1',
-      partialize: (s) => ({ auth: s.auth, applied: s.applied, draft: s.draft, runtime: s.runtime, tickets: s.tickets, layout: s.layout, notes: s.notes, minimap: s.minimap, mode: s.mode, settings: s.settings, setupDone: s.setupDone }),
+      partialize: (s) => ({ auth: s.auth, applied: s.applied, draft: s.draft, runtime: s.runtime, issues: s.issues, tickets: s.tickets, layout: s.layout, notes: s.notes, minimap: s.minimap, mode: s.mode, settings: s.settings, setupDone: s.setupDone }),
       merge: (saved, cur) => {
         const p = (saved ?? {}) as Partial<State> & { comments?: OldThread[] };
         const { comments, ...rest } = p;

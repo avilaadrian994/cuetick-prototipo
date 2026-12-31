@@ -1,4 +1,4 @@
-import type { AccountStatus, Config, Platform, Automation, Link, Runtime, RunState, Ticket, Want } from '../data/types';
+import type { AccountStatus, Config, Platform, Automation, Link, Issue, Runtime, RunState, Ticket, Want } from '../data/types';
 import { market } from '../data/seed';
 
 export const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 7)}`;
@@ -9,6 +9,11 @@ export const kindLabel: Record<string, string> = { bot: 'Bot', signal: 'Signal',
 /** State of an account or automation as `c` sees it: live for the applied configuration, the one it will have after Apply for the draft. */
 export const accState = (c: Config, rt: Runtime, id: string): AccountStatus => (c.want?.[id] as AccountStatus | undefined) ?? rt.accounts[id] ?? 'disconnected';
 export const autoState = (c: Config, rt: Runtime, id: string): RunState => (c.want?.[id] as RunState | undefined) ?? rt.automations[id] ?? 'stopped';
+/** Needs attention: what broke on its own, newest first. A reconnection only counts after two minutes of trying (R55). */
+export const openIssues = (c: Config, issues: Issue[], now: number): Issue[] => issues
+  .filter((x) => [...c.accounts, ...c.automations].some((e) => e.id === x.id) && (x.reason !== 'reconnecting' || now - x.at >= 120_000))
+  .sort((a, b) => b.at - a.at);
+export const span = (ms: number) => { const m = Math.max(1, Math.floor(ms / 60_000)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} d`; };
 export const accLabel: Record<AccountStatus, string> = { connected: 'Connected', connecting: 'Connecting...', reconnecting: 'Reconnecting...', disconnected: 'Disconnected' };
 
 /** Is the element already in the state `w` asks for? An account that is still trying to connect counts as on. */

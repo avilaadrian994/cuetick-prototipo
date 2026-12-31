@@ -99,4 +99,8 @@ export interface Runtime {
   automations: Record<string, RunState>;
 }
 
+/** Something that stopped working on its own (R55). What the user turns off never becomes an issue. */
+export type IssueReason = 'stop' | 'permission' | 'reconnecting' | 'credentials';
+export interface Issue { id: string; reason: IssueReason; at: number }
+
 export type XY = { x: number; y: number };

@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useBp } from '../shell/useBp';
-import { ChevronDown, ChevronRight, ChevronUp, Loader2, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Search, X } from 'lucide-react';
 import { useReactFlow } from '@xyflow/react';
 import { KindIcon } from './icons';
-import { accState, autoState, kindLabel } from '../store/logic';
+import { kindLabel } from '../store/logic';
 import { useApp } from '../store/app';
 import type { Change, Conflict } from '../store/logic';
 import { Inspector } from './Inspector';
+import { Overview } from './Overview';
 import { Toasts } from '../ui/Toasts';
 import { NoteSheet, NotesPanel } from './Notes';
 
@@ -106,43 +107,6 @@ function UnappliedPill({ changes, conflicts }: { changes: Change[]; conflicts: C
           ))}
           {!err && <div className="help" style={{ padding: '6px 6px 0' }}>Select a change to find it on the canvas.</div>}
         </div>
-      )}
-    </div>
-  );
-}
-
-function Overview({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const s = useApp();
-  const cfg = s.mode === 'edition' ? s.draft : s.applied;
-  const rt = s.runtime;
-  const conn = cfg.accounts.filter((a) => accState(cfg, rt, a.id) === 'connected').length;
-  const bots = cfg.automations.filter((a) => a.kind === 'bot');
-  const sigs = cfg.automations.filter((a) => a.kind === 'signal');
-  const disc = cfg.accounts.filter((a) => accState(cfg, rt, a.id) === 'disconnected');
-  const failed = bots.filter((b) => autoState(cfg, rt, b.id) === 'failed');
-  return (
-    <div className={`overview${collapsed ? ' collapsed' : ''}`}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: collapsed ? '0 0 0 2px' : '0 0 12px 2px' }}>
-        <div style={{ fontWeight: 700, fontSize: 14 }}>Overview</div>
-        <button className="icon-btn collapse-btn" aria-label={collapsed ? 'Expand' : 'Collapse'} title={collapsed ? 'Expand' : 'Collapse'} onClick={onToggle}>{collapsed ? <ChevronDown size={20} strokeWidth={1.25} /> : <ChevronUp size={20} strokeWidth={1.25} />}</button>
-      </div>
-      {!collapsed && <div className="grid">
-        <div className="cell"><div className="l">Groups</div><div className="v">{cfg.groups.length}</div></div>
-        <div className="cell"><div className="l">Accounts</div><div className="v">{cfg.accounts.length}</div></div>
-        <div className="cell"><div className="l">Connected</div><div className="v">{conn} <small>/ {cfg.accounts.length}</small></div></div>
-        <div className="cell"><div className="l">Automations</div><div className="v">{cfg.automations.length}</div></div>
-        <div className="cell"><div className="l">Bots running</div><div className="v">{bots.filter((b) => autoState(cfg, rt, b.id) === 'running').length} <small>/ {bots.length}</small></div></div>
-        <div className="cell"><div className="l">Signals</div><div className="v">{sigs.filter((b) => autoState(cfg, rt, b.id) === 'enabled').length} <small>/ {sigs.length}</small></div></div>
-      </div>}
-      {(disc.length > 0 || failed.length > 0) && (
-        <button className="attn" style={{ border: 0, width: '100%', textAlign: 'left', marginTop: collapsed ? 10 : undefined }} onClick={() => s.select({ kind: 'node', id: (failed[0] ?? disc[0]).id })}>
-          <span className="dot amber" style={{ marginTop: 5 }} />
-          <div>
-            <div className="l">Needs attention</div>
-            {failed.map((b) => <div key={b.id} className="t">{b.name} failed</div>)}
-            {disc.slice(0, 3).map((a) => <div key={a.id} className="t">{a.name} is disconnected</div>)}
-          </div>
-        </button>
       )}
     </div>
   );

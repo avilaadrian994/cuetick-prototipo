@@ -284,7 +284,7 @@ function AutoPanel({ a, cfg, editing }: { a: Automation; cfg: Config; editing: b
     if (a.kind === 'bot') return (
       <Sec title="Control" first={!editing}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <span className="help">{editing ? 'Changes wait for Apply.' : st === 'failed' ? 'Fatal error: XAUUSD symbol missing on ftmo-02.' : `Runs in ${a.executionMode}.`}</span>
+          <span className="help">{editing ? 'Changes wait for Apply.' : st === 'failed' ? 'Stopped by a fatal error.' : `Runs in ${a.executionMode}.`}</span>
           {st === 'running'
             ? <button className="btn danger sm" onClick={() => s.setWanted([a.id], 'stopped')}>Stop</button>
             : <button className="btn green sm" onClick={() => { s.setWanted([a.id], 'running'); if (!editing) s.toast({ tone: 'success', title: `${a.name} started`, detail: `${a.executionMode} on ${reach.length} accounts.` }); }}>Start</button>}

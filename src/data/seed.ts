@@ -1,4 +1,4 @@
-import type { Config, Runtime, Ticket, XY } from './types';
+import type { Config, Issue, Runtime, Ticket, XY } from './types';
 
 export const seedConfig: Config = {
   groups: [
@@ -42,6 +42,17 @@ export const seedRuntime: Runtime = {
   accounts: { 'ftmo-01': 'connected', 'ftmo-02': 'connected', 'ftmo-03': 'connected', 'live-main': 'connected', 'live-swing': 'connected', 'live-scalp': 'disconnected', 'solo-xau': 'connected', 'oanda-01': 'connected' },
   automations: { 'cal-news': 'enabled', 'bot-xau': 'running', 'ts-ny': 'enabled', 'bot-swing': 'running', 'sig-tv': 'enabled' },
 };
+
+const MIN = 60_000;
+/** One mild issue from the start: the account is connected and only its trading is refused. */
+export const seedIssues = (): Issue[] => [{ id: 'ftmo-03', reason: 'permission', at: Date.now() - 18 * MIN }];
+/** The four reasons at once, as drawn in story 4110. */
+export const sampleIssues = (): Issue[] => [
+  { id: 'bot-xau', reason: 'stop', at: Date.now() - 2 * MIN },
+  { id: 'live-swing', reason: 'reconnecting', at: Date.now() - 4 * MIN },
+  ...seedIssues(),
+  { id: 'solo-xau', reason: 'credentials', at: Date.now() - 60 * MIN },
+];
 
 export const seedLayout: Record<string, XY> = {
   'cal-news': { x: 0, y: 0 },

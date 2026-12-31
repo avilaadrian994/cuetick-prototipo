@@ -20,6 +20,7 @@ export function Toasts({ top = 24, inline }: { top?: number; inline?: boolean })
               </div>
             )}
           </div>
+          {t.action && <button className="toast-act" onClick={() => { dismiss(t.id); t.action!.run(); }}>{t.action.label}</button>}
           {t.tone !== 'mode' && <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => dismiss(t.id)} aria-label="Close"><X size={14} strokeWidth={1.5} /></button>}
         </div>
       ))}

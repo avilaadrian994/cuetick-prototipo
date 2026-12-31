@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Search, Compass, Wallet, Bot, CalendarDays, ChartLine, Send, ChevronDown, ChevronRight, ChevronLeft, Play, X, Lightbulb, Bug, Paperclip, Info } from 'lucide-react';
 import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
@@ -20,7 +21,7 @@ const faq = [
   ["Why can't I link a bot to this group?", 'A bot works on one platform, the one its package declares. Groups are homogeneous, so a bot for MT5 can only reach MT5 groups and accounts. A source can link a group header or some of its accounts, never both.'],
   ['What does Flatten do in a calendar rule?', 'It cancels pending orders and closes positions within its scope, including manual ones and those of other automations. Combine it with Block to keep the block after closing.'],
   ['Which time zone do calendars use?', 'The single zone in Settings, Time Zone. The Dashboard uses it too.'],
-  ['How do I stop everything at once?', 'Open the red Danger Zone button at the bottom right: Disconnect all, Stop all, Disable all, and Close all with a double confirmation.'],
+  ['How do I stop everything at once?', 'Open the red Danger Zone button at the bottom right: Stop all bots, Disable all signals or calendars, Disconnect all accounts, and Close all trades, which asks you to type CLOSE ALL.'],
 ];
 const allGuides = topics.flatMap((t) => t.guides.map((g) => ({ g, topic: t.t })));
 
@@ -29,6 +30,7 @@ type Channel = 'suggest' | 'problem';
 
 export default function Help() {
   const s = useApp();
+  const nav = useNavigate();
   const startTour = useTour((x) => x.start);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(0);
@@ -118,6 +120,15 @@ export default function Help() {
                   {([['suggest', 'Suggest something', Lightbulb], ['problem', 'Report a problem', Bug]] as const).map(([k, t, I], i) => (
                     <button key={k} className="row" style={{ width: '100%', border: 0, borderTop: i ? '1px solid var(--line)' : 0, background: 'none', padding: '12px 0', gap: 12, fontSize: 14, textAlign: 'left', cursor: 'pointer' }} onClick={() => setChannel(k)}><I size={18} strokeWidth={1} /><span style={{ flex: 1 }}>{t}</span><ChevronRight size={16} strokeWidth={1} /></button>
                   ))}
+                </div>
+                <div className="card" style={{ padding: 18 }}>
+                  <b style={{ fontSize: 15 }}>Prototype</b>
+                  <p className="help" style={{ color: 'var(--text2)' }}>Only for reviewing the design. Everything here is sample data.</p>
+                  <div style={{ display: 'grid', gap: 8 }}>
+                    <button className="btn" onClick={() => { s.simulateIssues(); s.setMode('action'); s.setCanvasSearch(false); s.setTool('select'); s.setDzOpen(false); nav('/canvas'); }}>Show sample issues</button>
+                    <button className="btn" onClick={() => { s.setOffline(!s.offline); if (!s.offline) s.setDzOpen(true); }}>{s.offline ? 'Go back online' : 'Simulate no connection'}</button>
+                    <button className="btn" onClick={() => { s.resetDemo(); s.toast({ tone: 'success', title: 'Sample data restored' }); }}>Restore sample data</button>
+                  </div>
                 </div>
               </>
             )}

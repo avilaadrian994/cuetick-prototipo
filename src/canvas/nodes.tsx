@@ -70,7 +70,7 @@ function AccountRow({ acc, groupId }: { acc: Account; groupId: string }) {
   if (ctx.pendingNodes.has(acc.id)) cls += ' pending';
   if (ctx.editing) cls += ' editable';
   return (
-    <div className={`${cls} nodrag`}
+    <div className={`${cls} nodrag`} data-acc={acc.id}
       onClick={(e) => { if (useApp.getState().tool === 'note') return; e.stopPropagation(); select({ kind: 'node', id: acc.id }); }}
       onPointerDown={(e) => { if (ctx.editing && e.button === 0 && useApp.getState().tool === 'select') ctx.startAccountDrag(acc.id, e); }}>
       <span className={`tdot${st === 'connected' ? '' : st === 'reconnecting' || st === 'connecting' ? ' rec' : ' off'}`} />
