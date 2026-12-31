@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, CalendarDays, Wallet, Check, Tag, ListFilter, Search, Layers, Bot, Radio, Monitor, Copy, ArrowUp, Unplug, X, RefreshCwOff } from 'lucide-react';
+import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, CalendarDays, Wallet, Check, Tag, ListFilter, Search, Layers, Bot, Radio, Monitor, Copy, ArrowUp, Unplug, X, RefreshCwOff, SquareArrowOutUpRight } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
@@ -11,7 +11,9 @@ import { floating, money } from '../store/logic';
 // deterministic pseudo-random
 const rng = (seed: number) => () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
 const seedOf = (s: string) => [...s].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 100000;
-const END = new Date(2026, 11, 11, 16, 0);
+/** The sample history always ends now, like the rest of the prototype. */
+const END = new Date();
+const TODAY = new Date(END.getFullYear(), END.getMonth(), END.getDate());
 const DAY = 86400000;
 const PAGE = 10;
 const fmtD = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
@@ -20,9 +22,11 @@ const signed = (v: number, d = 2) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.
 const pctS = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(v !== 0 && Math.abs(v) < 0.01 ? 3 : 2)} %`;
 
 type OriginType = 'Bot' | 'Signal' | 'Trade Station';
+/** External: opened outside Cuetick, so it has no name (R116) */
+type Origin = OriginType | 'External';
 type Exec = 'Success' | 'Pending' | 'Blocked' | 'Failed' | 'Skipped';
 type Trade = {
-  id: string; at: Date; sym: string; dir: 'Buy' | 'Sell' | null; order: string; otype: OriginType; oname: string; exec: Exec;
+  id: string; at: Date; sym: string; dir: 'Buy' | 'Sell' | null; order: string; otype: Origin; oname: string; exec: Exec;
   pnl: number | null; vol: number; entry?: { t: string; p: number }; exit?: { t: string; p: number }; tp?: number; sl?: number; ticket?: number; note?: string;
 };
 
@@ -43,8 +47,8 @@ const fmtPx = (p: number) => p.toLocaleString('en-US', { minimumFractionDigits: 
 
 function makeTrade(r: () => number, at: Date, id: string, pnl: number | null, exec: Exec): Trade {
   const [sym, px] = SYMS[Math.floor(r() * SYMS.length)];
-  const otype = (['Bot', 'Bot', 'Signal', 'Trade Station'] as OriginType[])[Math.floor(r() * 4)];
-  const names = ORIGINS[otype];
+  const otype = (['Signal', exec === 'Success' ? 'External' : 'Bot', 'Bot', 'Trade Station', 'Bot'] as Origin[])[Math.floor(r() * 5)];
+  const names = otype === 'External' ? ['External'] : ORIGINS[otype];
   const partial = exec === 'Skipped';
   const dir = partial ? null : r() > 0.5 ? 'Buy' : 'Sell';
   const order = partial ? 'Partial close' : `${dir} ${ORDERS[Math.floor(r() * ORDERS.length)]}`;
@@ -54,7 +58,7 @@ function makeTrade(r: () => number, at: Date, id: string, pnl: number | null, ex
   if (exec === 'Success' || exec === 'Pending') {
     t.entry = { t: hm(at), p: px }; t.ticket = 30000 + Math.floor(r() * 9000);
     t.tp = px + (dir === 'Buy' ? mv * 1.5 : -mv * 1.5); t.sl = r() > 0.4 ? px + (dir === 'Buy' ? -mv : mv) : undefined;
-    if (pnl !== null) t.exit = { t: hm(new Date(at.getTime() + (0.5 + r() * 4) * 3600000)), p: px + (dir === 'Buy' ? 1 : -1) * Math.sign(pnl) * mv };
+    if (pnl !== null) t.exit = { t: hm(new Date(Math.min(at.getTime() + (0.5 + r() * 4) * 3600000, END.getTime() - 60000))), p: px + (dir === 'Buy' ? 1 : -1) * Math.sign(pnl) * mv };
   }
   return t;
 }
@@ -64,7 +68,7 @@ function genAccount(id: string, start: number) {
   const days: { d: Date; pnl: number; bal: number }[] = [];
   let bal = start;
   for (let i = 365; i >= 0; i--) {
-    const d = new Date(2026, 11, 11 - i);
+    const d = new Date(END.getFullYear(), END.getMonth(), END.getDate() - i);
     const wd = d.getDay();
     const pnl = wd === 0 || wd === 6 ? 0 : Math.round((r() - 0.42) * start * 0.006 * 100) / 100;
     bal += pnl;
@@ -74,10 +78,10 @@ function genAccount(id: string, start: number) {
   days.filter((x) => x.pnl !== 0).forEach((x, di) => {
     const n = 1 + Math.floor(r() * 2);
     for (let k = 0; k < n; k++) {
-      const at = new Date(x.d.getTime() + (8 + r() * 8) * 3600000);
+      const f = r(); const at = new Date(sameDay(x.d, END) ? TODAY.getTime() + f * (END.getTime() - 30 * 60000 - TODAY.getTime()) : x.d.getTime() + (8 + f * 8) * 3600000);
       trades.push(makeTrade(r, at, `${id}-${di}-${k}`, Math.round((x.pnl / n) * 100) / 100, 'Success'));
     }
-    if (r() < 0.12) { const ex = (['Blocked', 'Failed', 'Skipped'] as Exec[])[Math.floor(r() * 3)]; trades.push(makeTrade(r, new Date(x.d.getTime() + (9 + r() * 6) * 3600000), `${id}-${di}-x`, null, ex)); }
+    if (r() < 0.12) { const ex = (['Blocked', 'Failed', 'Skipped'] as Exec[])[Math.floor(r() * 3)]; const at = new Date(x.d.getTime() + (9 + r() * 6) * 3600000); if (at < END) trades.push(makeTrade(r, at, `${id}-${di}-x`, null, ex)); }
   });
   // today: a few still open or pending
   trades.push(makeTrade(r, new Date(END.getTime() - 20 * 60000), `${id}-open1`, null, 'Success'));
@@ -89,7 +93,7 @@ const isoWeek = (d: Date) => { const t = new Date(Date.UTC(d.getFullYear(), d.ge
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 type DateF = { kind: 'all' } | { kind: 'last'; days: number; label: string } | { kind: 'day'; day: string };
-type OriginF = { kind: 'all' } | { kind: 'type'; t: OriginType } | { kind: 'one'; t: OriginType; name: string };
+type OriginF = { kind: 'all' } | { kind: 'type'; t: Origin } | { kind: 'one'; t: OriginType; name: string };
 
 function useOutside(ref: React.RefObject<HTMLElement | null>, close: () => void) {
   useEffect(() => { const h = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close(); window.addEventListener('mousedown', h); return () => window.removeEventListener('mousedown', h); }, [ref, close]);
@@ -102,7 +106,7 @@ export default function Dashboard() {
   const groups = s.applied.groups;
   const [sel, setSel] = useState<string>(accounts.find((a) => a.id === 'live-main')?.id ?? accounts[0]?.id);
   const [pickOpen, setPickOpen] = useState(false);
-  const [month, setMonth] = useState(new Date(2026, 11, 1));
+  const [month, setMonth] = useState(new Date(END.getFullYear(), END.getMonth(), 1));
   const [dateF, setDateF] = useState<DateF>({ kind: 'all' });
   const [symF, setSymF] = useState<string | null>(null);
   const [originF, setOriginF] = useState<OriginF>({ kind: 'all' });
@@ -262,7 +266,7 @@ export default function Dashboard() {
                     <div className="row">
                       <button className="btn sm" style={{ width: 28, padding: 0 }} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft size={14} /></button>
                       <span style={{ fontSize: 13, fontWeight: 500, minWidth: 110, textAlign: 'center' }}>{month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</span>
-                      <button className="btn sm" style={{ width: 28, padding: 0 }} disabled={month.getMonth() === 11 && month.getFullYear() === 2026} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={14} /></button>
+                      <button className="btn sm" style={{ width: 28, padding: 0 }} disabled={month.getMonth() === END.getMonth() && month.getFullYear() === END.getFullYear()} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={14} /></button>
                     </div>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr) 1.1fr', gap: 5, marginTop: 16, fontSize: 11 }}>
@@ -297,12 +301,9 @@ export default function Dashboard() {
 
               <div className="card" style={{ padding: '22px 16px 16px' }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
                 <div className="row" style={{ justifyContent: 'space-between', padding: '0 8px 16px', alignItems: 'flex-start' }}>
-                  <div>
-                    <div className="row" style={{ gap: 12 }}>
-                      <div style={{ fontWeight: 700, fontSize: 17 }}>Trades</div>
-                      {fresh > 0 && <button className="new-pill" onClick={() => { setSeen(live.length); setPage(0); setOpenRow(null); }}><ArrowUp size={14} strokeWidth={1.5} />Show {fresh} new</button>}
-                    </div>
-                    <div className="help" style={{ fontSize: 13, marginTop: 4 }}>Only trades managed by Cuetick.</div>
+                  <div className="row" style={{ gap: 12, minHeight: 40 }}>
+                    <div style={{ fontWeight: 700, fontSize: 17 }}>Trades</div>
+                    {fresh > 0 && <button className="new-pill" onClick={() => { setSeen(live.length); setPage(0); setOpenRow(null); }}><ArrowUp size={14} strokeWidth={1.5} />Show {fresh} new</button>}
                   </div>
                   <div className="row trade-filters" style={{ gap: 10 }}>
                     <DateFilter v={dateF} set={setDateF} />
@@ -311,7 +312,7 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <table className="tbl trades">
-                  <thead><tr><th style={{ width: 170 }}>DATE &amp; TIME</th><th style={{ width: 120 }}>SYMBOL</th><th style={{ width: 170 }}>TRADE</th><th>ORIGIN</th><th style={{ width: 200 }}>EXECUTION</th><th style={{ textAlign: 'right', width: 160 }}>NET PNL</th></tr></thead>
+                  <thead><tr><th style={{ width: '13%' }}>TIME</th><th style={{ width: '13%' }}>SYMBOL</th><th style={{ width: '17%' }}>TRADE</th><th style={{ width: '13%' }}>ORIGIN</th><th>EXECUTION</th><th style={{ textAlign: 'right' }}>NET PNL</th></tr></thead>
                   <tbody>
                     {shown.map((t) => {
                       const isOpen = openRow === t.id;
@@ -319,14 +320,14 @@ export default function Dashboard() {
                         <tr key={t.id} className={`row-click${isOpen ? ' open' : ''}`} tabIndex={0} aria-expanded={isOpen}
                           onClick={(e) => { if ((e.target as HTMLElement).closest('a, input, select')) return; setOpenRow(isOpen ? null : t.id); }}
                           onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setOpenRow(isOpen ? null : t.id); } }}>
-                          <td className="td-date">{fmtD(t.at)}<span className="sep">, </span><span className="tm" style={{ color: 'var(--muted)' }}>{t.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></td>
+                          <td className="td-date">{t.at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}{!sameDay(t.at, new Date()) && <small>{fmtD(t.at)}</small>}</td>
                           <td style={{ fontWeight: 500 }}>{t.sym}</td>
                           <td><span className={`trade-tag ${t.dir === 'Buy' ? 'buy' : t.dir === 'Sell' ? 'sell' : 'other'}`}>{t.order}</span></td>
-                          <td><span style={{ color: 'var(--muted)' }}>{t.otype} · </span>{t.oname}</td>
+                          <td><OriginIcon t={t} /></td>
                           <td><button className={`exec ${t.exec.toLowerCase()}${isOpen ? ' on' : ''}`} tabIndex={-1} aria-hidden><span className="d" />{t.exec}{isOpen ? <ChevronUp size={13} strokeWidth={1.5} /> : <ChevronDown size={13} strokeWidth={1.5} />}</button></td>
                           <td style={{ textAlign: 'right', fontWeight: t.pnl === null ? 400 : 500 }} className={t.pnl === null ? '' : t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : ''}><span className="pnl-cell">{t.pnl === null ? <span style={{ color: 'var(--hint)' }}>-</span> : `${signed(t.pnl)} ${cur}`}<span className="only-compact row-chev">{isOpen ? <ChevronUp size={16} strokeWidth={1} /> : <ChevronDown size={16} strokeWidth={1} />}</span></span></td>
                         </tr>,
-                        isOpen && <tr key={`${t.id}-d`} className="detail"><td colSpan={6}><Detail t={t} /></td></tr>,
+                        isOpen && <tr key={`${t.id}-d`} className="detail"><td colSpan={6}><Detail t={t} close={() => setOpenRow(null)} /></td></tr>,
                       ];
                     })}
                     {!shown.length && <tr><td colSpan={6} className="help" style={{ textAlign: 'center', padding: 30 }}>No trades match these filters.</td></tr>}
@@ -361,28 +362,34 @@ export default function Dashboard() {
   );
 }
 
-function Detail({ t }: { t: Trade }) {
-  const s = useApp();
+/** Only the icon: the name shows on hover, except for External, which has none */
+function OriginIcon({ t }: { t: Trade }) {
+  const I = TYPE_ICON[t.otype];
+  return <span className="or-ic" role="img" aria-label={t.otype === 'External' ? 'External' : `${t.otype}: ${t.oname}`} data-tip={t.otype === 'External' ? undefined : t.oname}><I size={18} strokeWidth={1} /></span>;
+}
+
+function Detail({ t, close }: { t: Trade; close: () => void }) {
+  const s = useApp(); const I = TYPE_ICON[t.otype];
   const fields: [string, string][] = [];
   if (t.entry) {
     fields.push(['Volume', `${t.vol.toFixed(2)} lots`], [`Entry · ${t.entry.t}`, fmtPx(t.entry.p)]);
     fields.push([t.exit ? `Exit · ${t.exit.t}` : 'Exit', t.exit ? fmtPx(t.exit.p) : '-'], ['TP', t.tp ? fmtPx(t.tp) : '-'], ['SL', t.sl ? fmtPx(t.sl) : '-']);
   }
   // Wraps instead of overflowing: fields share the width in a grid, the note and the ticket go on their own line when
-  // there is no room. Origin and Execution show here when the table hides their columns (tablet and phone).
+  // there is no room. Trade, Origin and Execution show here when the table hides their columns (tablet and phone).
   return (
     <div className="trade-detail">
-      <div className="only-compact td-meta">
-        <span className={`exec ${t.exec.toLowerCase()}`}><span className="d" />{t.exec}</span>
-        <span className={`only-phone trade-tag ${t.dir === 'Buy' ? 'buy' : t.dir === 'Sell' ? 'sell' : 'other'}`}>{t.order}</span>
-        <span><span style={{ color: 'var(--muted)' }}>{t.otype} · </span>{t.oname}</span>
+      <div className={`td-fields${fields.length ? '' : ' mx'}`}>
+        <div className="mx ph"><div className="help">Trade</div><span className={`trade-tag ${t.dir === 'Buy' ? 'buy' : t.dir === 'Sell' ? 'sell' : 'other'}`}>{t.order}</span></div>
+        <div className="mx"><div className="help">Origin</div><span className="or-nm"><I size={16} strokeWidth={1} />{t.oname}</span></div>
+        <div className="mx"><div className="help">Execution</div><button className={`exec on ${t.exec.toLowerCase()}`} onClick={close}><span className="d" />{t.exec}<ChevronUp size={13} strokeWidth={1.5} /></button></div>
+        {fields.map(([l, v]) => <div key={l}><div className="help" style={{ fontSize: 12 }}>{l}</div><div style={{ fontSize: 14, fontWeight: 500, color: v === '-' ? 'var(--hint)' : undefined, marginTop: 4 }}>{v}</div></div>)}
       </div>
-      {fields.length > 0 && <div className="td-fields">{fields.map(([l, v]) => <div key={l}><div className="help" style={{ fontSize: 12 }}>{l}</div><div style={{ fontSize: 14, fontWeight: 500, color: v === '-' ? 'var(--hint)' : undefined, marginTop: 4 }}>{v}</div></div>)}</div>}
       {(t.note || t.exec === 'Pending' || t.ticket) && (
         <div className="td-foot">
           {t.note && <div style={{ fontSize: 14, color: 'var(--text)' }}>{t.note}</div>}
           {t.exec === 'Pending' && <div className="help" style={{ fontSize: 13 }}>Waiting for the broker to confirm.</div>}
-          <div style={{ flex: 1 }} />
+          <div className="sp" />
           {t.ticket && <button className="btn" style={{ fontWeight: 400 }} onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(String(t.ticket)); s.toast({ tone: 'success', title: 'Ticket copied', detail: String(t.ticket) }); }}><span className="help" style={{ fontSize: 13 }}>Ticket</span>{t.ticket}<Copy size={14} strokeWidth={1} /></button>}
         </div>
       )}
@@ -426,27 +433,29 @@ function SymbolFilter({ v, set }: { v: string | null; set: (x: string | null) =>
   );
 }
 
-const TYPE_ICON: Record<OriginType, typeof Bot> = { Bot, Signal: Radio, 'Trade Station': Monitor };
-const TYPE_ALL: Record<OriginType, string> = { Bot: 'All bots', Signal: 'All signals', 'Trade Station': 'All trade stations' };
+const TYPE_ICON: Record<Origin, typeof Bot> = { Bot, Signal: Radio, 'Trade Station': Monitor, External: SquareArrowOutUpRight };
+const TYPE_ALL: Record<Origin, string> = { Bot: 'Bots', Signal: 'Signals', 'Trade Station': 'Trade Stations', External: 'External' };
 
 function OriginFilter({ v, set }: { v: OriginF; set: (x: OriginF) => void }) {
   const [open, setOpen] = useState(false); const [q, setQ] = useState(''); const [exp, setExp] = useState<OriginType | null>(null);
   const ref = useRef<HTMLDivElement>(null); useOutside(ref, () => setOpen(false));
   const label = v.kind === 'all' ? 'All origins' : v.kind === 'type' ? TYPE_ALL[v.t] : `${v.t} · ${v.name}`;
   const pick = (x: OriginF) => { set(x); setOpen(false); setQ(''); };
-  const hits = q ? (Object.keys(ORIGINS) as OriginType[]).flatMap((t) => ORIGINS[t].filter((n) => n.toLowerCase().includes(q.toLowerCase())).map((n) => ({ t, n }))) : [];
+  const hits = q ? (Object.keys(ORIGINS) as OriginType[]).flatMap((t) => ORIGINS[t].filter((n) => n.toLowerCase().includes(q.toLowerCase())).map((n) => ({ t, n }))) : []; const extHit = !!q && 'external'.includes(q.toLowerCase());
+  const extOn = v.kind === 'type' && v.t === 'External';
+  const external = <button style={{ background: extOn ? 'var(--soft2)' : undefined, fontWeight: 500 }} onClick={() => pick({ kind: 'type', t: 'External' })}><SquareArrowOutUpRight size={15} strokeWidth={extOn ? 1.5 : 1} /><span style={{ flex: 1 }}>External</span>{extOn && <Check size={15} strokeWidth={1.5} />}</button>;
   return (
     <div ref={ref} style={{ position: 'relative' }}>
       <FilterBtn icon={ListFilter} label={label} active={v.kind !== 'all'} open={open} onClick={() => setOpen(!open)} width={230} />
       {open && <div className="menu" style={{ top: 46, right: 0, width: 300 }}>
         <div className="row" style={{ border: '1px solid var(--line2)', borderRadius: 8, padding: '0 10px', margin: '2px 2px 6px' }}><Search size={15} strokeWidth={1} /><input className="input" style={{ border: 0, height: 36, padding: '0 4px' }} placeholder="Search by name" value={q} onChange={(e) => setQ(e.target.value)} autoFocus /></div>
-        {q ? (hits.length ? hits.map(({ t, n }) => { const I = TYPE_ICON[t]; return <button key={t + n} onClick={() => pick({ kind: 'one', t, name: n })}><I size={15} strokeWidth={1} /><span style={{ flex: 1 }}>{n}</span><span className="help">{t}</span></button>; }) : <div className="help" style={{ padding: '8px 10px' }}>No origins match.</div>) : (
+        {q ? (hits.length || extHit ? <>{hits.map(({ t, n }) => { const I = TYPE_ICON[t]; return <button key={t + n} onClick={() => pick({ kind: 'one', t, name: n })}><I size={15} strokeWidth={1} /><span style={{ flex: 1 }}>{n}</span><span className="help">{t}</span></button>; })}{extHit && external}</> : <div className="help" style={{ padding: '8px 10px' }}>No origins match.</div>) : (
           <>
             <button style={{ background: v.kind === 'all' ? 'var(--soft2)' : undefined, fontWeight: v.kind === 'all' ? 500 : 400 }} onClick={() => pick({ kind: 'all' })}><Layers size={15} strokeWidth={v.kind === 'all' ? 1.5 : 1} /><span style={{ flex: 1 }}>All origins</span>{v.kind === 'all' && <Check size={15} strokeWidth={1.5} />}</button>
             {(Object.keys(ORIGINS) as OriginType[]).map((t) => {
               const I = TYPE_ICON[t]; const on = v.kind === 'type' && v.t === t;
               return (
-                <div key={t} style={{ borderTop: '1px solid var(--line)', marginTop: 4, paddingTop: 4 }}>
+                <div key={t}>
                   <div className="mi" style={{ background: on ? 'var(--soft2)' : undefined }}>
                     <button style={{ padding: 0, flex: 1, fontWeight: 500 }} onClick={() => pick({ kind: 'type', t })}><I size={15} strokeWidth={1} />{TYPE_ALL[t]}</button>
                     {on && <Check size={15} strokeWidth={1.5} />}
@@ -459,6 +468,7 @@ function OriginFilter({ v, set }: { v: OriginF; set: (x: OriginF) => void }) {
                 </div>
               );
             })}
+            {external}
           </>
         )}
       </div>}
