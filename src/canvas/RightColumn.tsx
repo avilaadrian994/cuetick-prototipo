@@ -10,6 +10,7 @@ import { useApp } from '../store/app';
 import type { Change, Conflict } from '../store/logic';
 import { Inspector } from './Inspector';
 import { Overview } from './Overview';
+import { useModeFade } from './motion';
 import { Toasts } from '../ui/Toasts';
 import { NoteSheet, NotesPanel } from './Notes';
 
@@ -29,9 +30,9 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
   const place = () => {
     const col = ref.current; const cv = col?.parentElement; if (!col || !cv) return;
     const box = cv.getBoundingClientRect();
-    const rail = cv.querySelector('.palette .rail')?.getBoundingClientRect();
+    const pal = cv.querySelector<HTMLElement>('.palette:not(.leaving)');
     const card = bp === 'desk' ? col.firstElementChild?.getBoundingClientRect() : undefined;
-    const l = rail ? rail.right - box.left : 0;
+    const l = pal ? pal.offsetLeft + pal.offsetWidth : 0;
     const r = card && card.width ? card.left - box.left : box.width;
     const left = Math.round((l + r) / 2), maxW = Math.max(240, Math.round(r - l - 32));
     setPillPos((p) => (p && p.left === left && p.maxW === maxW ? p : { left, maxW }));
@@ -58,6 +59,7 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
   }, []);
   const card = noteSheet ? 'notes' : s.tool === 'note' ? 'notes' : s.canvasSearch ? 'search' : s.selection ? `${s.mode} ${s.selection.id}` : s.calendarOpen ? '' : 'overview';
   useDockSpace(ref, s.calendarOpen, card, bp);
+  useModeFade(ref, s.mode, s.calendarOpen);
   return (
     <>
     {floatPill && (

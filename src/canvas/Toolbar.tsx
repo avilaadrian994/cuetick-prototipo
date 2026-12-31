@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Undo2, Redo2, Minus, Plus, Scan, Hand, MousePointer2, StickyNote, Lock, Map as MapIcon } from 'lucide-react';
 import { useReactFlow, useViewport } from '@xyflow/react';
@@ -16,12 +17,22 @@ function Tool({ label, k, on, disabled, onClick, children }: { label: string; k?
   );
 }
 
-/** Edition and Action share the same cyan for the active mode (D29). */
+/** Edition and Action share the same cyan for the active mode (D29). The cyan slides from one to the other. */
 export function ModeSeg({ mode, onMode, className = '' }: { mode: Mode; onMode: (m: Mode) => void; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el) return;
+    const measure = () => { const b = el.querySelector<HTMLElement>('button.on'); if (b) setAt((p) => (p && p.x === b.offsetLeft && p.w === b.offsetWidth ? p : { x: b.offsetLeft, w: b.offsetWidth })); };
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    return () => ro.disconnect();
+  }, [mode]);
   return (
-    <div className={`seg mseg ${className}`}>
-      <button className={mode === 'edition' ? 'on' : ''} aria-pressed={mode === 'edition'} onClick={() => onMode('edition')}>Edition</button>
-      <button className={mode === 'action' ? 'on' : ''} aria-pressed={mode === 'action'} onClick={() => onMode('action')}>Action</button>
+    <div ref={ref} className={`seg mseg ${className}`}>
+      {at && <i className="mthumb" aria-hidden style={{ transform: `translateX(${at.x}px)`, width: at.w }} />}
+      <button data-t="Edition" className={mode === 'edition' ? 'on' : ''} aria-pressed={mode === 'edition'} onClick={() => onMode('edition')}>Edition</button>
+      <button data-t="Action" className={mode === 'action' ? 'on' : ''} aria-pressed={mode === 'action'} onClick={() => onMode('action')}>Action</button>
     </div>
   );
 }

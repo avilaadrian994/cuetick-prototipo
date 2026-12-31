@@ -4,6 +4,7 @@ import { Plus, X } from 'lucide-react';
 import { useReactFlow } from '@xyflow/react';
 import { useApp } from '../store/app';
 import { KindIcon } from './icons';
+import { usePresence } from './motion';
 import { AddAccountModal } from './AddAccountModal';
 import type { AutoKind } from '../data/types';
 
@@ -20,6 +21,7 @@ export function Palette({ mobile }: { mobile?: boolean }) {
   const rf = useReactFlow();
   const s = useApp();
   const editing = s.mode === 'edition';
+  const { shown, cls } = usePresence(editing);
   const center = () => {
     const el = document.querySelector('.cv') as HTMLElement;
     const r = el.getBoundingClientRect();
@@ -66,7 +68,7 @@ export function Palette({ mobile }: { mobile?: boolean }) {
   });
   if (mobile) return (
     <>
-      {editing && <button className="fab" aria-label="Add element" onClick={() => setOpen(true)}><Plus size={22} strokeWidth={1.5} /></button>}
+      {shown && <button className={`fab ${cls}`} inert={!editing} aria-label="Add element" onClick={() => setOpen(true)}><Plus size={22} strokeWidth={1.5} /></button>}
       {open && (
         <div className="m-veil" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
           <div className="m-sheet psheet">
@@ -85,8 +87,9 @@ export function Palette({ mobile }: { mobile?: boolean }) {
       {addAcc && <AddAccountModal onClose={() => setAddAcc(false)} at={addAcc} />}
     </>
   );
+  if (!shown) return null;
   return (
-    <div className="palette" onMouseEnter={() => setOpen(true)} onMouseLeave={() => { setOpen(false); setHov(null); }}>
+    <div className={`palette ${cls}`} inert={!editing} onMouseEnter={() => setOpen(true)} onMouseLeave={() => { setOpen(false); setHov(null); }}>
       <div className="rail">
         {rows.map((r, i) => <button key={r.k} title={r.label} style={i === 0 ? { background: 'var(--soft)' } : undefined}><KindIcon kind={r.k} size={18} /></button>)}
       </div>

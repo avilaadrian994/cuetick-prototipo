@@ -424,7 +424,7 @@ function CanvasInner() {
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--c-d3dadd)" />
           </ReactFlow>
-          {(editing || small) && <Palette mobile={small} />}
+          <Palette mobile={small} />
           <Notes />
           <ZoomVar />
           <RightColumn changes={changes} conflicts={conflictList} />
