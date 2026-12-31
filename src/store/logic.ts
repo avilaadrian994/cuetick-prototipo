@@ -220,6 +220,8 @@ export function diff(applied: Config, draft: Config): Change[] {
     if (JSON.stringify(ra) !== JSON.stringify(ro)) ch.push({ id: `cn-${a.id}`, label: 'Settings changed', detail: a.name, focus: a.id });
   }
   for (const a of applied.automations) if (!draft.automations.some((x) => x.id === a.id)) ch.push({ id: `dn-${a.id}`, label: `${kindLabel[a.kind]} removed`, detail: a.name });
+  for (const x of draft.instruments) if (!applied.instruments.includes(x)) ch.push({ id: `ni-${x}`, label: 'New instrument', detail: x });
+  for (const x of applied.instruments) if (!draft.instruments.includes(x)) ch.push({ id: `di-${x}`, label: 'Instrument deleted', detail: x });
   // Start, Stop, Enable, Connect... A new element is one single change, whatever state it will have.
   for (const [id, w] of Object.entries(draft.want ?? {})) {
     const o = [...applied.accounts, ...applied.automations].find((x) => x.id === id);
@@ -247,3 +249,7 @@ export function groupReturn(c: Config, rt: Runtime, gid: string): { reason: stri
   const realized = sum((a) => a.dayPnl ?? 0), open = sum((a) => a.equity - a.balance), opening = sum((a) => a.balance) - realized;
   return { realized, open, opening, pct: opening ? ((realized + open) / opening) * 100 : 0, currency: main };
 }
+
+/** Running Bots and enabled Signals linked to these groups: they stop before the group changes members (R06). */
+export const groupRunners = (c: Config, rt: Runtime, groupIds: (string | null)[]) => [...new Set(c.links.filter((l) => groupIds.some((g) => g && l.target === `g:${g}`)).map((l) => l.source))]
+  .filter((id) => { const a = c.automations.find((x) => x.id === id); return !!a && (a.kind === 'bot' || a.kind === 'signal') && ['running', 'enabled'].includes(autoState(c, rt, id)); });

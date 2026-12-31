@@ -5,7 +5,6 @@ import { reachedAccounts } from './logic';
    Every time is a wall clock time in the zone of Settings, held in plain Date objects. */
 
 export const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-export const INSTRUMENTS = ['XAU/USD', 'EUR/USD', 'GBP/USD', 'NAS100', 'US30'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAY = 86_400_000;
 const two = (n: number) => String(n).padStart(2, '0');

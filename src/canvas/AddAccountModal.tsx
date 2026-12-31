@@ -1,99 +1,116 @@
-import { useState } from 'react';
-import { Check, Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Eye, EyeOff, X } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { useApp } from '../store/app';
-import { groupPlatform } from '../store/logic';
-import type { Platform } from '../data/types';
+import { groupPlatform, groupRunners } from '../store/logic';
+import mt5 from '../assets/mt5.png';
+import { StopFirst } from './StopFirst';
 
+const STEPS = ['Connection', 'Validation', 'Where to place it'];
+type Fail = { at: number; title: string; text: string };
+
+/** What the broker would answer. Prototype only: a server without a dash does not exist, and a login with letters or the password "wrong" is rejected. */
+const reply = (f: { login: string; server: string; password: string }): Fail | null =>
+  !/^\S+-\S+$/.test(f.server.trim()) ? { at: 0, title: 'Server not found', text: 'No broker answers with this name. Go back and copy it as it appears in MetaTrader 5.' }
+  : !/^\d+$/.test(f.login.trim()) || f.password === 'wrong' ? { at: 1, title: 'Invalid credentials', text: 'The broker rejected this login or password. Go back and check them.' } : null;
+
+/** Three steps (R97). The account waits in the draft and connects on its own after Apply (R98). */
 export function AddAccountModal({ onClose, at }: { onClose: () => void; at: { x: number; y: number } }) {
   const s = useApp();
-  const [step, setStep] = useState(1);
-  const [f, setF] = useState({ name: '', platform: 'MT5' as Platform, path: 'C:/MT5/terminal64.exe', login: '', server: '', password: '', portable: false, groupId: '' as string });
-  const [checking, setChecking] = useState(false);
-  const [err, setErr] = useState<Record<string, string>>({});
-  const up = (k: keyof typeof f, v: string | boolean) => setF({ ...f, [k]: v });
+  const [step, setStep] = useState(0);
+  const [f, setF] = useState({ login: '', server: '', password: '' });
+  const [show, setShow] = useState(false);
+  /** Checks already answered: 3 is all of them */
+  const [done, setDone] = useState(0);
+  const [fail, setFail] = useState<Fail | null>(null);
+  /** Null keeps the suggested name */
+  const [typed, setTyped] = useState<string | null>(null);
+  const [groupId, setGroupId] = useState('');
+  const [stop, setStop] = useState<string[] | null>(null);
+  const checking = step === 1 && done < 3 && !fail;
 
-  const validate = () => {
-    const e: Record<string, string> = {};
-    if (!f.name.trim()) e.name = 'Give it a name.';
-    else if (s.draft.accounts.some((a) => a.name.toLowerCase() === f.name.trim().toLowerCase())) e.name = 'Another account already uses this name.';
-    if (f.platform === 'MT5' && !f.path.trim()) e.path = 'The path to the terminal is required.';
-    if (!f.login.trim()) e.login = 'Required.';
-    if (!f.server.trim()) e.server = 'Required.';
-    setErr(e);
-    return !Object.keys(e).length;
+  useEffect(() => {
+    if (!checking) return;
+    const t = setTimeout(() => { const no = reply(f); if (no?.at === done) setFail(no); else setDone(done + 1); }, 700);
+    return () => clearTimeout(t);
+  }, [checking, done, f]);
+
+  const name = typed ?? `${f.server.trim()} · ${f.login.trim()}`;
+  const taken = s.draft.accounts.some((a) => a.name.trim().toLowerCase() === name.trim().toLowerCase());
+  const nameError = taken ? 'Another account already uses this name.' : name.trim() ? undefined : 'Give the account a name.';
+  const groups = s.draft.groups.filter((g) => ['Unknown', 'MT5'].includes(groupPlatform(s.draft, g.id)));
+  const ready = step === 0 ? Object.values(f).every((x) => x.trim()) : step === 1 ? done === 3 : !nameError;
+  const add = (ids: string[]) => {
+    s.addAccount({ name: name.trim(), platform: 'MT5', path: '', login: f.login.trim(), server: f.server.trim(), groupId: groupId || null }, at, ids);
+    s.toast({ tone: 'info', title: `${name.trim()} added to the draft`, detail: `It connects on its own when you press Apply.${ids.length ? ` ${ids.length === 1 ? 'The automation stops' : `The ${ids.length} automations stop`} then too.` : ''}` });
+    onClose();
   };
-  const next = async () => {
-    if (step === 1) {
-      if (!validate()) return;
-      setStep(2); setChecking(true);
-      await new Promise((r) => setTimeout(r, 1200));
-      setChecking(false);
-    } else if (step === 2) setStep(3);
-    else {
-      s.addAccount({ name: f.name.trim(), platform: f.platform, path: f.path, login: f.login, server: f.server, groupId: f.groupId || null }, at);
-      s.toast({ tone: 'info', title: `${f.name} added to the draft`, detail: 'It connects on its own when you press Apply.' });
-      onClose();
-    }
+  const next = () => {
+    if (!ready) return;
+    if (step === 0) { setDone(0); setFail(null); setStep(1); } else if (step === 1) setStep(2);
+    else { const ids = groupId ? groupRunners(s.draft, s.runtime, [groupId]) : []; if (ids.length) setStop(ids); else add([]); }
   };
-  const groups = s.draft.groups.filter((g) => { const p = groupPlatform(s.draft, g.id); return p === 'Unknown' || p === f.platform; });
-  const steps = ['Account data', 'Validation', 'Where to place it'];
+  if (stop) return <StopFirst verb="add" ids={stop} name={name.trim()} to={groupId} onClose={() => setStop(null)} onConfirm={() => add(stop)} />;
+
+  const bad = (i: number) => (i === 1 ? step === 1 && !!fail : i === 2 && step === 2 && !!nameError);
+  const field = (k: 'login' | 'server', label: string, ph: string) => (
+    <div className="field"><label htmlFor={`aa-${k}`}>{label}</label><input id={`aa-${k}`} className="input filled" value={f[k]} placeholder={ph} autoComplete="off" autoFocus={k === 'login'} inputMode={k === 'login' ? 'numeric' : undefined} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></div>
+  );
+  const place = (id: string, label: string, n?: number) => (
+    <button key={id} type="button" role="radio" aria-checked={groupId === id} className={`pk-row plc${groupId === id ? ' on' : ''}`} onClick={() => setGroupId(id)}><b>{label}</b>{n !== undefined && <span>{n} account{n === 1 ? '' : 's'}</span>}{groupId === id && <Check size={16} strokeWidth={1.25} />}</button>
+  );
   return (
-    <Modal onClose={onClose} width={520}>
+    <Modal onClose={onClose} width={560} className="pk aa">
       <h3>Add an account</h3>
-      <div className="row" style={{ gap: 6, margin: '12px 0 20px' }}>
-        {steps.map((t, i) => (
-          <div key={t} className="row" style={{ gap: 6, flex: 1 }}>
-            <span style={{ width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 700, background: step > i + 1 ? 'var(--green)' : step === i + 1 ? 'var(--text)' : 'var(--soft2)', color: step >= i + 1 ? 'var(--c-ffffff)' : 'var(--muted)' }}>{step > i + 1 ? <Check size={12} /> : i + 1}</span>
-            <span style={{ fontSize: 12, fontWeight: step === i + 1 ? 500 : 400, color: step === i + 1 ? 'var(--text)' : 'var(--muted)' }}>{t}</span>
-            {i < 2 && <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />}
-          </div>
+      <ol className="stepper">
+        {STEPS.map((t, i) => (
+          <li key={t} className={bad(i) ? 'now bad' : i === step ? 'now' : i < step ? 'ok' : ''} aria-current={i === step ? 'step' : undefined}>
+            <i>{bad(i) ? '!' : i < step ? <Check size={14} strokeWidth={1.75} /> : i + 1}</i>
+            <span><small>{bad(i) ? 'Needs attention' : `Step ${i + 1}`}</small><b>{t}</b></span>
+          </li>
         ))}
-      </div>
-      {step === 1 && (
-        <>
-          <div className="field"><label>Name</label><input className={`input${err.name ? ' error' : ''}`} value={f.name} onChange={(e) => up('name', e.target.value)} placeholder="e.g. live-gold" autoFocus />{err.name && <span className="err">{err.name}</span>}</div>
-          <div className="field"><label>Platform</label>
-            <div className="seg full">{(['MT5', 'OANDA'] as Platform[]).map((p) => <button key={p} className={f.platform === p ? 'on' : ''} onClick={() => up('platform', p)}>{p === 'MT5' ? 'MetaTrader 5' : 'OANDA'}</button>)}</div>
-          </div>
-          {f.platform === 'MT5' && <div className="field"><label>Terminal path</label><input className={`input${err.path ? ' error' : ''}`} value={f.path} onChange={(e) => up('path', e.target.value)} />{err.path && <span className="err">{err.path}</span>}</div>}
-          <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
-            <div className="field" style={{ flex: 1 }}><label>{f.platform === 'MT5' ? 'Login' : 'Account ID'}</label><input className={`input${err.login ? ' error' : ''}`} value={f.login} onChange={(e) => up('login', e.target.value)} />{err.login && <span className="err">{err.login}</span>}</div>
-            <div className="field" style={{ flex: 1 }}><label>{f.platform === 'MT5' ? 'Server' : 'Environment'}</label><input className={`input${err.server ? ' error' : ''}`} value={f.server} onChange={(e) => up('server', e.target.value)} placeholder={f.platform === 'MT5' ? 'Broker-Server' : 'v20-Live'} />{err.server && <span className="err">{err.server}</span>}</div>
-          </div>
-          <div className="field"><label>Password</label><input className="input" type="password" value={f.password} onChange={(e) => up('password', e.target.value)} placeholder="Only if the terminal asks for it" /></div>
-          {f.platform === 'MT5' && <label className="row" style={{ fontSize: 13 }}><button className={`switch${f.portable ? ' on' : ''}`} onClick={() => up('portable', !f.portable)} /> Portable mode</label>}
-        </>
-      )}
-      {step === 2 && (
-        <div style={{ display: 'grid', gap: 8 }}>
-          {['Terminal found at the path', 'Login and server answer', 'Name is unique in the workspace'].map((t, i) => (
-            <div key={t} className="row" style={{ background: 'var(--soft2)', borderRadius: 8, padding: '12px 14px', fontSize: 13 }}>
-              {checking && i > 0 ? <Loader2 size={16} className="spin" /> : <Check size={16} color="var(--green)" />}{t}
+      </ol>
+      <form className="aa-body" onSubmit={(e) => { e.preventDefault(); next(); }}>
+        {step === 0 && (
+          <>
+            <div className="field"><label>Platform</label>
+              <div className="plat" role="radiogroup" aria-label="Platform">
+                <button type="button" role="radio" aria-checked className="on"><img src={mt5} alt="" width={22} height={22} />MetaTrader 5</button>
+                <button type="button" role="radio" aria-checked={false} disabled><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden><path fill="#FF8A5F" d="M0 .42h4.78l8.42 8.61h.19V4.82H9.09V.42H22v4.4h-4.3v8.76H8.85L0 4.97V.42ZM0 9.27h4.54v4.31H0V9.27Z" /></svg>NinjaTrader 8<em>Coming soon</em></button>
+              </div>
             </div>
-          ))}
-          <p className="help">{checking ? 'Checking the data…' : 'Everything looks right. CueTick will try to connect when you click Apply.'}</p>
+            <div className="two">{field('login', 'Login', '10458377')}{field('server', 'Server', 'Broker-Server')}</div>
+            <div className="field"><label htmlFor="aa-pw">Password</label>
+              <div className="in-wrap"><input id="aa-pw" className="input filled" style={{ paddingRight: 40 }} type={show ? 'text' : 'password'} autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+                <button type="button" className="icon-btn" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <Eye size={16} strokeWidth={1} /> : <EyeOff size={16} strokeWidth={1} />}</button></div>
+            </div>
+          </>
+        )}
+        {step === 1 && (done === 3 ? (
+          <div role="status"><div className="pk-row aa-ok"><i><Check size={13} strokeWidth={1.5} /></i>Connection verified</div><p className="tx">CueTick will try to connect when you click Apply.</p></div>
+        ) : (
+          <>
+            <ul className="pk-steps round" aria-live="polite">
+              {['Server found', 'Login and password accepted', 'Account data received'].map((t, i) => {
+                const st = fail?.at === i ? 'bad' : i < done ? 'ok' : i === done && !fail ? 'now' : '';
+                return <li key={t} className={st}><i>{st === 'ok' ? <Check size={13} strokeWidth={1.5} /> : st === 'bad' ? <X size={13} strokeWidth={1.5} /> : st === 'now' ? <u /> : <s />}</i>{st === 'bad' ? (i ? 'Login and password rejected' : 'Server not found') : t}{!i && st && <span>{f.server.trim()}</span>}</li>;
+              })}
+            </ul>
+            {fail && <div className="box red" role="alert"><b>{fail.title}</b><p>{fail.text}</p></div>}
+          </>
+        ))}
+        {step === 2 && (
+          <>
+            <div className="field"><label htmlFor="aa-name">Name</label><input id="aa-name" className={`input filled${nameError ? ' error' : ''}`} value={name} autoComplete="off" autoFocus onFocus={(e) => e.target.select()} aria-invalid={!!nameError} onChange={(e) => setTyped(e.target.value)} />{nameError && <span className="err">{nameError}</span>}</div>
+            <div className="pk-list" role="radiogroup" aria-label="Where to place it">{place('', 'Alone on the canvas')}{groups.map((g) => place(g.id, `In ${g.name}`, s.draft.accounts.filter((a) => a.groupId === g.id).length))}</div>
+          </>
+        )}
+        <div className="actions">
+          {step > 0 && <button type="button" className="btn plain" onClick={() => setStep(step - 1)}>Back</button>}
+          <button type="button" className="btn plain" onClick={onClose}>Cancel</button>
+          <button className="btn dark" disabled={!ready}>{step === 2 ? 'Add to canvas' : 'Continue'}</button>
         </div>
-      )}
-      {step === 3 && (
-        <div style={{ display: 'grid', gap: 8 }}>
-          <label className="row" style={{ border: '1px solid var(--line2)', borderRadius: 10, padding: 12, fontSize: 13 }}>
-            <input type="radio" checked={!f.groupId} onChange={() => up('groupId', '')} /> Alone on the canvas
-          </label>
-          {groups.map((g) => (
-            <label key={g.id} className="row" style={{ border: '1px solid var(--line2)', borderRadius: 10, padding: 12, fontSize: 13 }}>
-              <input type="radio" checked={f.groupId === g.id} onChange={() => up('groupId', g.id)} /> In {g.name}
-              <span className="help" style={{ marginLeft: 'auto' }}>{s.draft.accounts.filter((a) => a.groupId === g.id).length} accounts</span>
-            </label>
-          ))}
-          <p className="help">Only groups of the same platform are shown: groups are homogeneous.</p>
-        </div>
-      )}
-      <div className="actions">
-        {step > 1 && <button className="btn" onClick={() => setStep(step - 1)} disabled={checking}>Back</button>}
-        <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn dark" onClick={next} disabled={checking}>{step === 3 ? 'Add to canvas' : 'Continue'}</button>
-      </div>
+      </form>
     </Modal>
   );
 }

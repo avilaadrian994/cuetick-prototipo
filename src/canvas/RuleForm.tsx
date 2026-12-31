@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, Plus, X } from 'lucide-react';
 import { useApp } from '../store/app';
-import { INSTRUMENTS, WEEK, clashOf, clashText, dated, iso, lasts, longDate, parseTime, stepsError, symbolsText, wallNow, wd } from '../store/rules';
+import { WEEK, clashOf, clashText, dated, iso, lasts, longDate, parseTime, stepsError, symbolsText, wallNow, wd } from '../store/rules';
 import type { Automation, CalendarRule, RuleAction } from '../data/types';
 import { Label } from './parts';
 
@@ -120,12 +120,13 @@ function Margin({ label, value, onChange }: { label: string; value: number; onCh
 }
 function Symbols({ value, label, onChange }: { value: string[]; label: string; onChange: (v: string[]) => void }) {
   const [open, setOpen] = useState(false);
-  const pick = (x: string) => onChange(INSTRUMENTS.filter((i) => (i === x ? !value.includes(x) : value.includes(i))));
+  const list = useApp((s) => s.draft.instruments);
+  const pick = (x: string) => onChange(list.filter((i) => (i === x ? !value.includes(x) : value.includes(i))));
   const item = (t: string, on: boolean, go: () => void) => <button key={t} role="option" aria-selected={on} onClick={go}><i className={on ? 'on' : ''}>{on && <Check size={11} strokeWidth={2} />}</i>{t}</button>;
   return (
     <div className="syms">
       <button className="input" aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}><span>{symbolsText(value)}</span><ChevronDown size={16} strokeWidth={1.25} style={{ transform: open ? 'rotate(180deg)' : undefined }} /></button>
-      {open && <div role="listbox" aria-multiselectable="true" aria-label={label}>{item('All symbols', !value.length, () => { onChange([]); setOpen(false); })}{INSTRUMENTS.map((x) => item(x, value.includes(x), () => pick(x)))}</div>}
+      {open && <div role="listbox" aria-multiselectable="true" aria-label={label}>{item('All symbols', !value.length, () => { onChange([]); setOpen(false); })}{list.map((x) => item(x, value.includes(x), () => pick(x)))}</div>}
     </div>
   );
 }

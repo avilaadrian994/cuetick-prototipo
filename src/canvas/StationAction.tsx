@@ -72,7 +72,7 @@ export function StationAction({ a, cfg, enabled }: { a: Automation; cfg: Config;
         <>
           <Sec title="Order" first>
             <div className="row" style={{ gap: 10 }}>
-              <div className="field" style={{ flex: 1.2 }}><label>Instrument</label><select className="input filled" value={inst} onChange={(e) => setInst(e.target.value)}>{['XAU/USD', 'EUR/USD', 'GBP/USD', 'NAS100'].map((x) => <option key={x}>{x}</option>)}</select></div>
+              <div className="field" style={{ flex: 1.2 }}><label>Instrument</label><select className="input filled" value={inst} onChange={(e) => setInst(e.target.value)}>{cfg.instruments.map((x) => <option key={x}>{x}</option>)}</select></div>
               <div className="field" style={{ flex: 1 }}><label>Volume ({a.unit === 'Contracts' ? 'contracts' : 'lots'})</label><input className="input filled" value={vol} onChange={(e) => setVol(e.target.value)} /></div>
             </div>
             <div className="field"><label>Order type</label><div className="seg full">{(['Market', 'Limit', 'Stop', 'Stop Limit'] as const).map((t) => <button key={t} className={type === t ? 'on' : ''} style={{ padding: '0 4px', fontSize: 12, whiteSpace: 'nowrap' }} onClick={() => setType(t)}>{t}</button>)}</div></div>

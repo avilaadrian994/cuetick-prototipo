@@ -6,7 +6,8 @@ import './canvas.css';
 import { CalendarDays } from 'lucide-react';
 import { useApp } from '../store/app';
 import { wallNow } from '../store/rules';
-import { autoState, canLink, blockers, diff, splitKey, groupPlatform } from '../store/logic';
+import { StopFirst } from './StopFirst';
+import { canLink, groupRunners, blockers, diff, splitKey, groupPlatform } from '../store/logic';
 import type { Validity } from '../store/logic';
 import { CanvasCtx } from './ctx';
 import type { CanvasCtxValue } from './ctx';
@@ -122,18 +123,6 @@ function CanvasInner() {
     return v;
   }, [s.draft]);
 
-  const blockersFor = useCallback((accId: string, groupId: string | null) => {
-    const d = useApp.getState().draft; const rt = useApp.getState().runtime;
-    const acc = d.accounts.find((a) => a.id === accId)!;
-    const groups = [acc.groupId, groupId].filter(Boolean).map((g) => `g:${g}`);
-    const ids = new Set<string>();
-    d.links.forEach((l) => {
-      if (!groups.includes(l.target)) return;
-      const a = d.automations.find((x) => x.id === l.source);
-      if (a && (a.kind === 'bot' || a.kind === 'signal') && ['running', 'enabled'].includes(autoState(d, rt, a.id))) ids.add(a.id);
-    });
-    return [...ids];
-  }, []);
 
   const attemptMove = useCallback((accId: string, groupId: string | null, at?: { x: number; y: number }) => {
     const st = useApp.getState();
@@ -146,13 +135,13 @@ function CanvasInner() {
         return;
       }
     }
-    const blockers = blockersFor(accId, groupId);
+    const blockers = groupRunners(st.draft, st.runtime, [acc.groupId, groupId]);
     if (blockers.length) { setMovePrompt({ accId, groupId, at, blockers }); return; }
     st.moveAccount(accId, groupId, at);
     st.select({ kind: 'node', id: accId });
     const gname = groupId ? st.draft.groups.find((g) => g.id === groupId)?.name : 'outside any group';
     st.toast({ tone: 'info', title: `${acc.name} moved ${groupId ? 'to ' + gname : gname}`, detail: 'It stays in the draft until you press Apply.' });
-  }, [blockersFor]);
+  }, []);
 
   const startAccountDrag = useCallback((accId: string, e: React.PointerEvent) => {
     dragRef.current = { accId, sx: e.clientX, sy: e.clientY, active: false };
@@ -443,27 +432,12 @@ function CanvasInner() {
           <div><div style={{ fontSize: 13, fontWeight: 500 }}>{dragAcc.name}</div><div style={{ fontSize: 10.5, color: 'var(--c-5e686d)' }}>{dragAcc.platform} · {dragAcc.server}</div></div>
         </div>
       )}
-      {movePrompt && (
-        <Modal onClose={() => setMovePrompt(null)}>
-          <h3>Stop single-platform automations first</h3>
-          <p className="sub">Changing the members of a group needs the bots and signals that run on it stopped. Calendars and Trade Stations keep working.</p>
-          <div style={{ display: 'grid', gap: 6 }}>
-            {movePrompt.blockers.map((id) => { const a = s.draft.automations.find((x) => x.id === id)!; return (
-              <div key={id} className="row" style={{ background: 'var(--soft2)', borderRadius: 8, padding: '10px 12px', fontSize: 13 }}>
-                <KindIcon kind={a.kind} size={16} /><span style={{ fontWeight: 500 }}>{a.name}</span><span className="help" style={{ marginLeft: 'auto' }}>{autoState(s.draft, s.runtime, id)}</span>
-              </div>); })}
-          </div>
-          <div className="actions">
-            <button className="btn" onClick={() => setMovePrompt(null)}>Cancel</button>
-            <button className="btn dark" onClick={() => {
-              s.moveAccount(movePrompt.accId, movePrompt.groupId, movePrompt.at, movePrompt.blockers);
-              s.select({ kind: 'node', id: movePrompt.accId });
-              s.toast({ tone: 'info', title: 'Account moved in the draft', detail: `${movePrompt.blockers.length === 1 ? 'The automation stops' : `The ${movePrompt.blockers.length} automations stop`} when you press Apply.` });
-              setMovePrompt(null);
-            }}>Stop {movePrompt.blockers.length} and move</button>
-          </div>
-        </Modal>
-      )}
+      {movePrompt && <StopFirst verb="move" ids={movePrompt.blockers} name={s.draft.accounts.find((a) => a.id === movePrompt.accId)?.name ?? ''} to={movePrompt.groupId} onClose={() => setMovePrompt(null)} onConfirm={() => {
+        s.moveAccount(movePrompt.accId, movePrompt.groupId, movePrompt.at, movePrompt.blockers);
+        s.select({ kind: 'node', id: movePrompt.accId });
+        s.toast({ tone: 'info', title: 'Account moved in the draft', detail: `${movePrompt.blockers.length === 1 ? 'The automation stops' : `The ${movePrompt.blockers.length} automations stop`} when you press Apply.` });
+        setMovePrompt(null);
+      }} />}
       {small && <MobileIntro />}
       {delPrompt && <DeletePrompt ids={delPrompt.ids} links={delPrompt.links} onClose={() => setDelPrompt(null)} />}
       {modePrompt && (

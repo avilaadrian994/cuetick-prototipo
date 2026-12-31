@@ -81,6 +81,8 @@ export interface Config {
   accounts: Account[];
   automations: Automation[];
   links: Link[];
+  /** Shared names that every account links with its own broker symbols */
+  instruments: string[];
   /** Draft only: state each element will have after Apply (Start, Stop, Enable, Connect...). Never present in the applied configuration. */
   want?: Record<string, Want>;
 }

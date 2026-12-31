@@ -88,7 +88,7 @@ interface State {
   removeLink: (id: string) => void;
   addAutomation: (kind: Automation['kind'], at: XY) => string;
   addGroup: (at: XY) => string;
-  addAccount: (a: Omit<Account, 'id' | 'balance' | 'equity' | 'currency' | 'linkedSymbols'>, at: XY) => string;
+  addAccount: (a: Omit<Account, 'id' | 'balance' | 'equity' | 'currency' | 'linkedSymbols'>, at: XY, stop?: string[]) => string;
   removeElement: (id: string) => void;
   /** Removes several elements (and links) in one step, so a single Undo brings them all back. */
   removeElements: (ids: string[], linkIds?: string[]) => void;
@@ -118,6 +118,9 @@ interface State {
   completeSetup: (k: string) => void;
   setSettings: (fn: (s: State['settings']) => void) => void;
 }
+
+/** Leaves these automations stopped once the draft is applied. */
+const stopIn = (d: Config, ids: string[]) => ids.forEach((id) => { d.want = { ...d.want, [id]: d.automations.find((x) => x.id === id)?.kind === 'bot' ? 'stopped' : 'disabled' }; });
 
 /** The live state changed by hand: drop what the draft (and its undo history) still asked for those elements, so Apply respects it (R104). */
 const dropWants = (s: State, ids: string[]) => {
@@ -297,9 +300,9 @@ export const useApp = create<State>()(
         set((s) => ({ layout: { ...s.layout, [id]: at }, selection: { kind: 'node', id } }));
         return id;
       },
-      addAccount: (acc, at) => {
+      addAccount: (acc, at, stop = []) => {
         const id = uid('acc');
-        get().edit((d) => { d.accounts.push({ ...acc, id, balance: 20000 + Math.round(Math.random() * 8) * 5000, equity: 0, currency: 'USD', linkedSymbols: [] }); const x = d.accounts[d.accounts.length - 1]; x.equity = x.balance; });
+        get().edit((d) => { d.accounts.push({ ...acc, id, balance: 20000 + Math.round(Math.random() * 8) * 5000, equity: 0, currency: 'USD', linkedSymbols: [] }); const x = d.accounts[d.accounts.length - 1]; x.equity = x.balance; stopIn(d, stop); });
         set((s) => ({ layout: { ...s.layout, [id]: at }, runtime: { ...s.runtime, accounts: { ...s.runtime.accounts, [id]: 'disconnected' } }, selection: { kind: 'node', id } }));
         return id;
       },
@@ -328,7 +331,7 @@ export const useApp = create<State>()(
         get().edit((d) => {
           const a = d.accounts.find((x) => x.id === accId)!;
           a.groupId = groupId;
-          stop.forEach((id) => { d.want = { ...d.want, [id]: d.automations.find((x) => x.id === id)?.kind === 'bot' ? 'stopped' : 'disabled' }; });
+          stopIn(d, stop);
           // a direct link from a source that already reaches the new group by header is redundant
           if (groupId) d.links = d.links.filter((l) => !(l.target === `a:${accId}` && d.links.some((m) => m.source === l.source && m.target === `g:${groupId}`)));
         });
@@ -444,6 +447,7 @@ export const useApp = create<State>()(
         const { comments, ...rest } = p;
         [p.applied, p.draft].forEach((c) => {
           c?.automations.forEach((x) => { oldBot(x); x.rules?.forEach(oldRule); });
+          if (c) c.instruments ??= [...seedConfig.instruments];
           c?.accounts.forEach((x) => { x.dayPnl ??= seedConfig.accounts.find((y) => y.id === x.id)?.dayPnl; });
         });
         return { ...cur, ...rest, notes: p.notes ?? (comments ? fromComments(comments) : cur.notes) };

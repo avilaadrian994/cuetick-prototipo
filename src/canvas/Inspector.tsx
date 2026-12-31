@@ -3,14 +3,16 @@ import type { ReactNode } from 'react';
 import { ArrowRight, Check, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useApp } from '../store/app';
-import { accLabel, accState, accountsOf, autoState, groupPlatform, kindLabel, splitKey, targetName, targetPlatform } from '../store/logic';
+import { accLabel, accState, accountsOf, autoState, groupPlatform, groupRunners, kindLabel, splitKey, targetName, targetPlatform } from '../store/logic';
 import type { Account, Automation, Config, Group, Link } from '../data/types';
-import { Modal } from '../ui/Modal';
+
 import { DeletePrompt } from './CanvasPage';
 import { StationAction } from './StationAction';
 import { BotPanel } from './BotPanel';
 import { SignalPanel } from './SignalPanel';
 import { CalendarPanel } from './CalendarPanel';
+import { LinkSymbol } from './LinkSymbol';
+import { StopFirst } from './StopFirst';
 import { useBp } from '../shell/useBp';
 import { Activity, Head, Rows, Sec, Sources, State, Targets, TextField, lastTrade } from './parts';
 
@@ -89,6 +91,7 @@ function AccountPanel({ a, cfg, editing }: { a: Account; cfg: Config; editing: b
   const isNew = !s.applied.accounts.some((x) => x.id === a.id);
   const mine = s.tickets.filter((t) => t.accountId === a.id);
   const small = useBp() !== 'desk';
+  const [move, setMove] = useState<{ to: string | null; ids: string[] } | null>(null);
   const [symOpen, setSymOpen] = useState(false);
   const upd = (fn: (x: Account) => void) => s.edit((d) => fn(d.accounts.find((x) => x.id === a.id)!));
   const control = (
@@ -108,7 +111,7 @@ function AccountPanel({ a, cfg, editing }: { a: Account; cfg: Config; editing: b
             <Rows rows={[['Platform', a.platform, 'Set when the account was added. It cannot change.']]} />
             {small && ( // without a mouse, dragging an account onto a group is hard: choose it here
               <div className="field" style={{ marginTop: 9 }}><label>Group</label>
-                <select className="input filled" aria-label="Group" value={a.groupId ?? ''} onChange={(e) => { const v = e.target.value || null; const gp = v ? groupPlatform(cfg, v) : 'Unknown'; if (v && gp !== 'Unknown' && gp !== a.platform) { s.toast({ tone: 'error', title: 'Groups are homogeneous', detail: `${a.name} is ${a.platform}; that group is ${gp}.` }); return; } s.moveAccount(a.id, v); }}>
+                <select className="input filled" aria-label="Group" value={a.groupId ?? ''} onChange={(e) => { const v = e.target.value || null; const gp = v ? groupPlatform(cfg, v) : 'Unknown'; if (v && gp !== 'Unknown' && gp !== a.platform) { s.toast({ tone: 'error', title: 'Groups are homogeneous', detail: `${a.name} is ${a.platform}; that group is ${gp}.` }); return; } const ids = groupRunners(cfg, s.runtime, [a.groupId, v]); if (ids.length) setMove({ to: v, ids }); else s.moveAccount(a.id, v); }}>
                   <option value="">No group</option>
                   {cfg.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
@@ -134,23 +137,9 @@ function AccountPanel({ a, cfg, editing }: { a: Account; cfg: Config; editing: b
         {!a.linkedSymbols.length && <p className="none">No linked symbols yet</p>}
         {editing && <button className="btn wide" onClick={() => setSymOpen(true)}><Plus size={16} strokeWidth={1.25} />Link symbol</button>}
       </Sec>
-      {symOpen && editing && <SymbolModal onClose={() => setSymOpen(false)} onSave={(instrument, symbol) => upd((x) => { x.linkedSymbols.push({ instrument, symbol }); })} />}
+      {move && editing && <StopFirst verb="move" ids={move.ids} name={a.name} to={move.to} onClose={() => setMove(null)} onConfirm={() => { s.moveAccount(a.id, move.to, undefined, move.ids); setMove(null); }} />}
+      {symOpen && editing && <LinkSymbol a={a} onClose={() => setSymOpen(false)} />}
     </>
-  );
-}
-
-function SymbolModal({ onClose, onSave }: { onClose: () => void; onSave: (i: string, s: string) => void }) {
-  const [i, setI] = useState('XAU/USD'); const [sym, setSym] = useState('');
-  return (
-    <Modal onClose={onClose} width={420}>
-      <h3>Link a symbol</h3>
-      <p className="sub">Map a shared instrument to the broker symbol this account uses.</p>
-      <div className="field"><label>Instrument</label>
-        <select className="input" value={i} onChange={(e) => setI(e.target.value)}>{['XAU/USD', 'EUR/USD', 'GBP/USD', 'NAS100', 'US30'].map((x) => <option key={x}>{x}</option>)}</select>
-      </div>
-      <div className="field"><label>Broker symbol</label><input className="input" value={sym} onChange={(e) => setSym(e.target.value)} placeholder="e.g. XAUUSD.a" autoFocus /></div>
-      <div className="actions"><button className="btn" onClick={onClose}>Cancel</button><button className="btn dark" disabled={!sym.trim()} onClick={() => { onSave(i, sym.trim()); onClose(); }}>Link</button></div>
-    </Modal>
   );
 }
 

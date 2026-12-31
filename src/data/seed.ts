@@ -3,6 +3,7 @@ import type { Config, Issue, Package, Param, Runtime, Ticket, XY } from './types
 const nextDay = (day: string) => { const x = new Date(); while (x.toLocaleDateString('en-US', { weekday: 'short' }) !== day) x.setDate(x.getDate() + 1); return [x.getFullYear(), x.getMonth() + 1, x.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
 
 export const seedConfig: Config = {
+  instruments: ['XAU/USD', 'EUR/USD', 'GBP/USD', 'NAS100', 'US30'],
   groups: [
     { id: 'g-ftmo', name: 'Funded · FTMO' },
     { id: 'g-ic', name: 'Live · IC Markets' },
