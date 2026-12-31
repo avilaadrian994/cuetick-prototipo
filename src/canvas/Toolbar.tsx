@@ -1,10 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
-import { Undo2, Redo2, Minus, Plus, Scan, Hand, MousePointer2, MessageSquare, Lock, LockOpen, ChevronUp, Check } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Undo2, Redo2, Minus, Plus, Scan, Hand, MousePointer2, StickyNote, Lock, Map as MapIcon } from 'lucide-react';
 import { useReactFlow, useViewport } from '@xyflow/react';
 import { useApp } from '../store/app';
 import type { Mode } from '../store/app';
 import { fitFor } from './CanvasPage';
+import { Minimap } from './Minimap';
 import { useBp } from '../shell/useBp';
+
+function Tool({ label, k, on, disabled, onClick, children }: { label: string; k?: string; on?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button className={`tool${on ? ' on' : ''}`} aria-label={label} aria-pressed={on} disabled={disabled} onClick={onClick}>
+      {children}
+      <span className="ttip" aria-hidden>{label}{k && <kbd>{k}</kbd>}</span>
+    </button>
+  );
+}
+
+/** Edition and Action share the same cyan for the active mode (D29). */
+export function ModeSeg({ mode, onMode, className = '' }: { mode: Mode; onMode: (m: Mode) => void; className?: string }) {
+  return (
+    <div className={`seg mseg ${className}`}>
+      <button className={mode === 'edition' ? 'on' : ''} aria-pressed={mode === 'edition'} onClick={() => onMode('edition')}>Edition</button>
+      <button className={mode === 'action' ? 'on' : ''} aria-pressed={mode === 'action'} onClick={() => onMode('action')}>Action</button>
+    </div>
+  );
+}
 
 export function Toolbar({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
   const rf = useReactFlow();
@@ -12,72 +32,34 @@ export function Toolbar({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => voi
   const s = useApp();
   const editing = mode === 'edition';
   const bp = useBp();
+  const sw = (on: boolean) => (on ? 1.5 : 1);
   return (
     <>
-      <div className="toolbar" style={{ left: 24 }}>
+      <div className="toolbar tb-view">
         <div className="tb">
-          <button className="tool" onClick={s.undo} disabled={!editing || !s.past.length} title="Undo (Ctrl Z)"><Undo2 size={17} strokeWidth={1} /></button>
-          <button className="tool" onClick={s.redo} disabled={!editing || !s.future.length} title="Redo (Ctrl Shift Z)"><Redo2 size={17} strokeWidth={1} /></button>
+          <Tool label="Undo" k="Ctrl Z" onClick={s.undo} disabled={!editing || !s.past.length}><Undo2 size={17} strokeWidth={1} /></Tool>
+          <Tool label="Redo" k="Ctrl Shift Z" onClick={s.redo} disabled={!editing || !s.future.length}><Redo2 size={17} strokeWidth={1} /></Tool>
         </div>
         <div className="tb">
-          <button className="tool" onClick={() => rf.zoomOut()} title="Zoom out"><Minus size={17} strokeWidth={1} /></button>
+          {s.minimap && <Minimap />}
+          <Tool label="Zoom out" onClick={() => rf.zoomOut()}><Minus size={17} strokeWidth={1} /></Tool>
           <span className="zoom">{Math.round(zoom * 100)} %</span>
-          <button className="tool" onClick={() => rf.zoomIn()} title="Zoom in"><Plus size={17} strokeWidth={1} /></button>
-          <span style={{ width: 1, height: 20, background: 'var(--line)', margin: '0 2px' }} />
-          <button className="tool" onClick={() => rf.fitView({ ...fitFor(bp), duration: 300 })} title="Fit to screen"><Scan size={17} strokeWidth={1} /></button>
+          <Tool label="Zoom in" onClick={() => rf.zoomIn()}><Plus size={17} strokeWidth={1} /></Tool>
+          <span className="tb-div" />
+          <Tool label="Fit to screen" onClick={() => rf.fitView({ ...fitFor(bp), duration: 300 })}><Scan size={17} strokeWidth={1} /></Tool>
+          <Tool label="Minimap" on={s.minimap} onClick={() => s.setMinimap(!s.minimap)}><MapIcon size={17} strokeWidth={sw(s.minimap)} /></Tool>
         </div>
       </div>
-      <div className="toolbar" style={{ left: '50%', transform: 'translateX(-50%)' }}>
+      <div className="toolbar tb-tools">
         <div className="tb">
-          <PointerTool />
-          <button className={`tool${s.tool === 'comment' ? ' on' : ''}`} title="Comment (C): click the canvas or an element to leave a comment" onClick={() => s.setTool(s.tool === 'comment' ? 'select' : 'comment')}><MessageSquare size={17} strokeWidth={s.tool === 'comment' ? 1.5 : 1} /></button>
-          <button className={`tool${s.locked ? ' on' : ''}`} title={s.locked ? 'Unlock positions' : 'Lock positions'} onClick={() => s.setLocked(!s.locked)}>{s.locked ? <Lock size={17} strokeWidth={1.5} /> : <LockOpen size={17} strokeWidth={1} />}</button>
-          <span style={{ width: 1, height: 22, background: 'var(--line)', margin: '0 4px' }} />
-          <div className="seg">
-            <button className={editing ? 'on' : ''} onClick={() => onMode('edition')}>Edition</button>
-            <button className={!editing ? 'on' : ''} onClick={() => onMode('action')}>Action</button>
-          </div>
+          <Tool label="Move" k="V" on={s.tool === 'select'} onClick={() => s.setTool('select')}><MousePointer2 size={18} strokeWidth={sw(s.tool === 'select')} /></Tool>
+          <Tool label="Hand" k="H" on={s.tool === 'pan'} onClick={() => s.setTool('pan')}><Hand size={18} strokeWidth={sw(s.tool === 'pan')} /></Tool>
+          <Tool label="Notes" k="N" on={s.tool === 'note'} onClick={() => s.setTool(s.tool === 'note' ? 'select' : 'note')}><StickyNote size={18} strokeWidth={sw(s.tool === 'note')} /></Tool>
+          <Tool label={s.locked ? 'Unlock positions' : 'Lock positions'} on={s.locked} onClick={() => s.setLocked(!s.locked)}><Lock size={18} strokeWidth={sw(s.locked)} /></Tool>
+          <span className="tb-div" />
+          <ModeSeg mode={mode} onMode={onMode} />
         </div>
       </div>
     </>
-  );
-}
-
-/** Move (arrow) is the main tool: drag on empty canvas draws a selection box, Shift-click adds to the selection,
- *  Space + drag pans, the wheel or pinch zooms. The Hand tool stays in the menu for careful panning only. */
-function PointerTool() {
-  const s = useApp();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener('mousedown', off);
-    return () => window.removeEventListener('mousedown', off);
-  }, [open]);
-  const items = [
-    { k: 'select' as const, label: 'Move', key: 'V', Icon: MousePointer2 },
-    { k: 'pan' as const, label: 'Hand tool', key: 'H', Icon: Hand },
-  ];
-  const [last, setLast] = useState<'select' | 'pan'>('select');
-  useEffect(() => { if (s.tool !== 'comment') setLast(s.tool); }, [s.tool]);
-  const cur = items.find((i) => i.k === last) ?? items[0];
-  return (
-    <div className="ptool" ref={ref}>
-      <button className={`tool${s.tool !== 'comment' ? ' on' : ''}`} title={`${cur.label} (${cur.key})`} onClick={() => { setOpen(false); if (s.tool === 'comment') s.setTool(last); }}><cur.Icon size={17} strokeWidth={1.5} /></button>
-      <button className={`chev${open ? ' open' : ''}`} aria-label="Choose tool" aria-expanded={open} onClick={() => setOpen(!open)}><ChevronUp size={14} strokeWidth={1.5} /></button>
-      {open && (
-        <div className="tmenu" role="menu">
-          {items.map((i) => (
-            <button key={i.k} role="menuitemradio" aria-checked={last === i.k} onClick={() => { s.setTool(i.k); setOpen(false); }}>
-              <span className="ck">{last === i.k && <Check size={14} strokeWidth={1.5} />}</span>
-              <i.Icon size={16} strokeWidth={1} />
-              <span>{i.label}</span>
-              <kbd>{i.key}</kbd>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, useReactFlow, ConnectionLineType, useNodesInitialized, SelectionMode } from '@xyflow/react';
+import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, useReactFlow, ConnectionLineType, useNodesInitialized, SelectionMode, useViewport } from '@xyflow/react';
 import type { Node, Edge, Connection, NodeChangeset, OnConnectStart } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
@@ -15,7 +15,7 @@ import type { LinkData } from './edges';
 import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
 import { Palette } from './Palette';
-import { Comments } from './Comments';
+import { Notes } from './Notes';
 import { Toolbar } from './Toolbar';
 import { RightColumn } from './RightColumn';
 import { CalendarDock } from './CalendarDock';
@@ -39,6 +39,14 @@ export const fitFor = (bp: string) =>
   : bp === 'phone' ? { padding: { top: '70px', left: '16px', right: '16px', bottom: '55%' }, maxZoom: 1 } as const
   : bp === 'land' ? { padding: { top: '56px', left: '72px', right: '320px', bottom: '16px' }, maxZoom: 1 } as const
   : FIT;
+
+/** Node tooltips keep their size on screen at any zoom. */
+function ZoomVar() {
+  const { zoom: z } = useViewport();
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => { ref.current?.parentElement?.style.setProperty('--inv', String(1 / z)); }, [z]);
+  return <span ref={ref} hidden />;
+}
 
 type MovePrompt = { accId: string; groupId: string | null; at?: { x: number; y: number }; blockers: string[] } | null;
 
@@ -186,7 +194,7 @@ function CanvasInner() {
   const [nodes, setNodes] = useState<Node[]>(derivedNodes);
   const inited = useNodesInitialized();
   const didFit = useRef(false);
-  // Mouse wheel zooms around the pointer (as in Figma), also over the palette, toolbar or comment pins,
+  // Mouse wheel zooms around the pointer (as in Figma), also over the palette, toolbar or note pins,
   // unless the pointer is over a list that can still scroll that way.
   useEffect(() => {
     const el = wrap.current; if (!el || small) return;
@@ -286,10 +294,10 @@ function CanvasInner() {
       const st = useApp.getState();
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && st.mode === 'edition') { e.preventDefault(); if (e.shiftKey) st.redo(); else st.undo(); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y' && st.mode === 'edition') { e.preventDefault(); st.redo(); }
-      if (e.key === 'Escape' && (st.openComment || st.commentDraft)) { st.setOpenComment(null); return; }
-      if (e.key === 'Escape' && st.tool === 'comment') { st.setTool('select'); return; }
+      if (e.key === 'Escape' && (st.openNote || st.noteDraft)) { st.setOpenNote(null); return; }
+      if (e.key === 'Escape' && st.tool === 'note') { st.setTool('select'); return; }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); st.setCanvasSearch(!st.canvasSearch); return; }
-      if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'c') st.setTool(st.tool === 'comment' ? 'select' : 'comment');
+      if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'n') st.setTool(st.tool === 'note' ? 'select' : 'note');
       if (e.key === 'Escape') { st.select(null); setNodes((nds) => nds.map((n) => (n.selected ? { ...n, selected: false } : n))); }
       if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'v') st.setTool('select');
       if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'h') st.setTool('pan');
@@ -323,15 +331,21 @@ function CanvasInner() {
     s.setMode(m);
   };
 
+  // With the calendar dock open, the bottom controls and the Danger Zone rise together (D27).
+  useEffect(() => {
+    document.documentElement.style.setProperty('--dock', s.calendarOpen && !small ? '302px' : '0px');
+    return () => { document.documentElement.style.setProperty('--dock', '0px'); };
+  }, [s.calendarOpen, small]);
+
   const dragAcc = accDrag ? s.draft.accounts.find((a) => a.id === accDrag.accId) : null;
 
   return (
     <CanvasCtx.Provider value={ctx}>
       <Topbar crumb="Canvas" sub={selName} search searchOn={s.canvasSearch} onSearch={() => s.setCanvasSearch(!s.canvasSearch)} right={
-        <button className={`btn${s.calendarOpen ? ' dark' : ''}`} onClick={() => s.setCalendarOpen(!s.calendarOpen)}><CalendarDays size={16} strokeWidth={1} />Calendar</button>
+        <button className={`btn cal-btn${s.calendarOpen ? ' on' : ''}`} aria-pressed={s.calendarOpen} onClick={() => s.setCalendarOpen(!s.calendarOpen)}><CalendarDays size={16} strokeWidth={s.calendarOpen ? 1.5 : 1} />Calendar</button>
       } />
       <div className="content">
-        <div ref={wrap} className={`cv${editing ? ' editing' : ''}${connecting ? ' connecting' : ''}${s.tool === 'select' ? ' select' : ''}${s.tool === 'comment' ? ' commenting' : ''}`}
+        <div ref={wrap} className={`cv${editing ? ' editing' : ''}${connecting ? ' connecting' : ''}${s.tool === 'select' ? ' select' : ''}${s.tool === 'note' ? ' noting' : ''}`}
           // The right button pans the canvas (panOnDrag), so the browser menu never opens here.
           // Text fields keep their native menu (copy, paste).
           onContextMenu={(e) => { if (!(e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) e.preventDefault(); }}>
@@ -347,26 +361,26 @@ function CanvasInner() {
               }
             }}
             onNodeClick={(e, n) => {
-              if (useApp.getState().tool !== 'comment') return s.select({ kind: 'node', id: n.id });
+              if (useApp.getState().tool !== 'note') return s.select({ kind: 'node', id: n.id });
               const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-              s.setCommentDraft({ x: p.x - n.position.x, y: p.y - n.position.y, nodeId: n.id });
+              s.setNoteDraft({ x: p.x - n.position.x, y: p.y - n.position.y, nodeId: n.id });
             }}
             onEdgeClick={(_, e) => !e.id.startsWith('rm-') && s.select({ kind: 'edge', id: e.id })}
             onPaneClick={(e) => {
-              if (useApp.getState().tool !== 'comment') { s.select(null); s.setOpenComment(null); return; }
-              if (s.commentDraft || s.openComment) { s.setOpenComment(null); return; }
-              s.setCommentDraft(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+              if (useApp.getState().tool !== 'note') { s.select(null); s.setOpenNote(null); return; }
+              if (s.noteDraft || s.openNote) { s.setOpenNote(null); return; }
+              s.setNoteDraft(rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
             }}
             onConnect={onConnect} onConnectStart={onConnectStart} onConnectEnd={onConnectEnd}
             isValidConnection={isValidConnection}
             connectionLineType={ConnectionLineType.Bezier}
             connectionLineComponent={SnapConnectionLine}
             connectionRadius={48}
-            nodesDraggable={!s.locked && s.tool !== 'comment'}
+            nodesDraggable={!s.locked && s.tool !== 'note'}
             nodesConnectable={editing}
             panOnDrag={s.tool === 'pan' || small ? true : [1, 2]}
             selectionOnDrag={s.tool === 'select' && !small}
-            elementsSelectable={s.tool !== 'comment'}
+            elementsSelectable={s.tool !== 'note'}
             selectionMode={SelectionMode.Partial}
             panOnScroll={false}
             zoomOnScroll
@@ -381,11 +395,12 @@ function CanvasInner() {
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--c-d3dadd)" />
           </ReactFlow>
           {(editing || small) && <Palette mobile={small} />}
-          <Comments />
+          <Notes />
+          <ZoomVar />
           <RightColumn changes={changes} conflicts={conflictList} />
           {small ? <MobileControls mode={mode} onMode={switchMode} /> : <Toolbar mode={mode} onMode={switchMode} />}
           {s.calendarOpen && <CalendarDock />}
-          {small && <Toasts />}
+          {small && <Toasts top={bp === 'phone' ? 66 : 24} />}
         </div>
       </div>
       {dragAcc && accDrag && (

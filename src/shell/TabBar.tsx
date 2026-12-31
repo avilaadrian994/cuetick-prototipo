@@ -1,8 +1,8 @@
 import { NavLink } from 'react-router-dom';
-import { ChartLine, Waypoints, Settings, CircleHelp, User } from 'lucide-react';
+import { ChartLine, Workflow, Settings, CircleHelp, User } from 'lucide-react';
 
 const ITEMS = [
-  ['/dashboard', 'Dashboard', ChartLine], ['/canvas', 'Canvas', Waypoints], ['/settings', 'Settings', Settings],
+  ['/dashboard', 'Dashboard', ChartLine], ['/canvas', 'Canvas', Workflow], ['/settings', 'Settings', Settings],
   ['/help', 'Help', CircleHelp], ['/profile', 'Profile', User],
 ] as const;
 

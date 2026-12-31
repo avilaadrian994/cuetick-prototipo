@@ -5,10 +5,10 @@ import { seedConfig, seedLayout, seedRuntime, seedTickets } from '../data/seed';
 import { clone, conflicts, uid, canLink, diff, floating, isAlready } from './logic';
 
 export type Mode = 'edition' | 'action';
-export interface CommentMsg { id: string; author: string; text: string; at: number }
-export interface CommentThread { id: string; x: number; y: number; nodeId?: string; resolved: boolean; resolvedBy?: string; resolvedAt?: number; msgs: CommentMsg[] }
+/** Personal note on the canvas (R51): no author, thread or replies. Attached to a node, x and y are relative to it. */
+export interface Note { id: string; x: number; y: number; nodeId?: string; text: string; at: number; resolvedAt?: number }
 export type Selection = { kind: 'node' | 'edge'; id: string } | null;
-export interface Toast { id: string; tone: 'success' | 'warning' | 'error' | 'info'; title: string; detail?: string; lines?: { text: string; tone?: 'error' | 'ok' }[] }
+export interface Toast { id: string; tone: 'success' | 'warning' | 'error' | 'info' | 'mode'; title: string; detail?: string; lines?: { text: string; tone?: 'error' | 'ok' }[] }
 
 interface AuthState { status: 'out' | 'in' | 'locked'; email: string; name: string; failed: number; lockUntil: number; password: string }
 
@@ -29,20 +29,22 @@ interface State {
   applying: boolean;
   applyError: string[] | null;
   settings: { tz: string; theme?: 'light' | 'dark' | 'system'; hideMobileHint?: boolean; telegram: { token: string; chatId: string; connected: boolean } };
-  tool: 'pan' | 'select' | 'comment';
-  comments: CommentThread[];
-  openComment: string | null;
-  commentFilter: 'open' | 'resolved' | 'all';
-  setCommentFilter: (f: 'open' | 'resolved' | 'all') => void;
+  tool: 'pan' | 'select' | 'note';
+  minimap: boolean;
+  setMinimap: (b: boolean) => void;
+  notes: Note[];
+  openNote: string | null;
+  noteFilter: 'open' | 'resolved' | 'all';
+  setNoteFilter: (f: 'open' | 'resolved' | 'all') => void;
   canvasSearch: boolean;
   setCanvasSearch: (b: boolean) => void;
-  commentDraft: { x: number; y: number; nodeId?: string } | null;
-  setCommentDraft: (d: { x: number; y: number; nodeId?: string } | null) => void;
-  setOpenComment: (id: string | null) => void;
-  addComment: (c: { x: number; y: number; nodeId?: string; text: string }) => string;
-  replyComment: (id: string, text: string) => void;
-  resolveComment: (id: string, resolved: boolean) => void;
-  deleteComment: (id: string) => void;
+  noteDraft: { x: number; y: number; nodeId?: string } | null;
+  setNoteDraft: (d: { x: number; y: number; nodeId?: string } | null) => void;
+  setOpenNote: (id: string | null) => void;
+  addNote: (n: { x: number; y: number; nodeId?: string; text: string }) => void;
+  editNote: (id: string, text: string) => void;
+  resolveNote: (id: string, resolved: boolean) => void;
+  deleteNote: (id: string) => void;
   locked: boolean;
   calendarOpen: boolean;
   setupDone: string[];
@@ -62,7 +64,7 @@ interface State {
   select: (s: Selection) => void;
   setConnecting: (id: string | null) => void;
   setDraggingAccount: (id: string | null) => void;
-  setTool: (t: 'pan' | 'select' | 'comment') => void;
+  setTool: (t: 'pan' | 'select' | 'note') => void;
   setLocked: (b: boolean) => void;
   setCalendarOpen: (b: boolean) => void;
   moveNode: (id: string, p: XY) => void;
@@ -123,6 +125,18 @@ const syncEquity = (c: Config, tickets: Ticket[], ids: string[]) => c.accounts.f
   if (ids.includes(a.id)) a.equity = Math.round((a.balance + tickets.filter((t) => t.accountId === a.id).reduce((n, t) => n + floating(t), 0)) * 100) / 100;
 });
 
+const H = 3_600_000;
+const seedNotes = (): Note[] => [
+  { id: 'n-demo1', x: 311, y: 4, nodeId: 'g-ic', text: 'Keep live-scalp in this group until the broker reconnects.', at: Date.now() - 3 * H },
+  { id: 'n-demo2', x: 210, y: 4, nodeId: 'cal-news', text: 'Bot paused during NFP, check the calendar rule.', at: Date.now() - 5 * H },
+  { id: 'n-demo3', x: 311, y: 4, nodeId: 'solo-xau', text: 'Move solo-xau into the FTMO group before Friday.', at: Date.now() - 26 * H, resolvedAt: Date.now() - 2 * H },
+];
+/** Saved states from before the notes held comment threads: each thread becomes one note with all its text. */
+type OldThread = { id: string; x: number; y: number; nodeId?: string; resolved?: boolean; resolvedAt?: number; msgs: { text: string; at: number }[] };
+const fromComments = (cs: OldThread[]): Note[] => [...seedNotes(), ...cs.filter((c) => !c.id.startsWith('c-demo') && c.msgs?.length).map((c) => ({
+  id: c.id, x: c.x, y: c.y, nodeId: c.nodeId, text: c.msgs.map((m) => m.text).join('\n'), at: c.msgs[0].at, resolvedAt: c.resolved ? c.resolvedAt ?? Date.now() : undefined,
+}))];
+
 const initial = () => ({
   applied: clone(seedConfig),
   draft: clone(seedConfig),
@@ -138,17 +152,12 @@ const initial = () => ({
   toasts: [] as Toast[],
   applying: false,
   applyError: null,
-  tool: 'select' as 'pan' | 'select' | 'comment',
-  openComment: null as string | null,
-  commentFilter: 'open' as 'open' | 'resolved' | 'all',
+  tool: 'select' as 'pan' | 'select' | 'note',
+  openNote: null as string | null,
+  noteFilter: 'open' as 'open' | 'resolved' | 'all',
   canvasSearch: false,
-  commentDraft: null as { x: number; y: number; nodeId?: string } | null,
-  comments: [{ id: 'c-demo', x: 262, y: -8, nodeId: 'g-ic', resolved: false, msgs: [
-    { id: 'c-demo-1', author: 'Alex Rivera', text: 'Should live-scalp stay in this group while it is disconnected?', at: Date.now() - 1000 * 60 * 60 * 3 },
-  ] }, { id: 'c-demo2', x: 120, y: -8, nodeId: 'g-ic', resolved: true, resolvedBy: 'Jordan Lee', resolvedAt: Date.now() - 1000 * 60 * 60 * 26, msgs: [
-    { id: 'c-demo2-1', author: 'Alex Rivera', text: 'Rename this group so it matches the broker account.', at: Date.now() - 1000 * 60 * 60 * 30 },
-    { id: 'c-demo2-2', author: 'Jordan Lee', text: 'Done, renamed.', at: Date.now() - 1000 * 60 * 60 * 26 },
-  ] }] as CommentThread[],
+  noteDraft: null as { x: number; y: number; nodeId?: string } | null,
+  notes: seedNotes(),
   locked: false,
   calendarOpen: false,
   dzOpen: false,
@@ -161,6 +170,7 @@ export const useApp = create<State>()(
       auth: { status: 'out', email: 'jordan.lee@example.com', name: 'Jordan Lee', failed: 0, lockUntil: 0, password: 'cuetick2026' },
       settings: { tz: 'Europe/Madrid', theme: 'light', telegram: { token: '', chatId: '', connected: false } },
       setupDone: ['tour', 'account'],
+      minimap: false,
 
       signIn: (email, pw) => {
         const a = get().auth;
@@ -183,23 +193,27 @@ export const useApp = create<State>()(
       setPassword: (pw) => set((s) => ({ auth: { ...s.auth, password: pw, failed: 0, lockUntil: 0 } })),
       setProfile: (name, email) => set((s) => ({ auth: { ...s.auth, name, email } })),
 
-      setMode: (mode) => set({ mode, connecting: null }),
+      setMode: (mode) => {
+        if (get().mode === mode) return;
+        set((s) => ({ mode, connecting: null, toasts: s.toasts.filter((t) => t.tone !== 'mode') }));
+        get().toast(mode === 'action' ? { tone: 'mode', title: 'Action mode', detail: 'Changes apply immediately' } : { tone: 'mode', title: 'Edition mode', detail: 'Changes wait for Apply' });
+      },
       select: (selection) => set({ selection }),
       setConnecting: (connecting) => set({ connecting }),
       setDraggingAccount: (draggingAccount) => set({ draggingAccount }),
-      setTool: (tool) => set({ tool }),
+      setTool: (tool) => set({ tool, noteFilter: 'open', noteDraft: null, ...(tool === 'note' ? {} : { openNote: null }) }),
+      setMinimap: (minimap) => set({ minimap }),
       setCanvasSearch: (canvasSearch) => set({ canvasSearch }),
-      setOpenComment: (openComment) => set({ openComment, commentDraft: null }),
-      setCommentFilter: (commentFilter) => set({ commentFilter }),
-      setCommentDraft: (commentDraft) => set({ commentDraft, openComment: null }),
-      addComment: ({ x, y, nodeId, text }) => {
-        const id = `c-${Date.now().toString(36)}`;
-        set((s) => ({ comments: [...s.comments, { id, x, y, nodeId, resolved: false, msgs: [{ id: `${id}-1`, author: s.auth.name, text, at: Date.now() }] }], openComment: id, commentDraft: null }));
-        return id;
+      setOpenNote: (openNote) => set({ openNote, noteDraft: null }),
+      setNoteFilter: (noteFilter) => set({ noteFilter, openNote: null }),
+      setNoteDraft: (noteDraft) => set({ noteDraft, openNote: null }),
+      addNote: (n) => {
+        const id = uid('n');
+        set((s) => ({ notes: [...s.notes, { ...n, id, at: Date.now() }], openNote: id, noteDraft: null }));
       },
-      replyComment: (id, text) => set((s) => ({ comments: s.comments.map((c) => (c.id === id ? { ...c, msgs: [...c.msgs, { id: `${id}-${c.msgs.length + 1}`, author: s.auth.name, text, at: Date.now() }] } : c)) })),
-      resolveComment: (id, resolved) => set((s) => ({ comments: s.comments.map((c) => (c.id === id ? { ...c, resolved, resolvedBy: resolved ? s.auth.name : undefined, resolvedAt: resolved ? Date.now() : undefined } : c)), openComment: resolved && s.commentFilter === 'open' ? null : s.openComment })),
-      deleteComment: (id) => set((s) => ({ comments: s.comments.filter((c) => c.id !== id), openComment: s.openComment === id ? null : s.openComment })),
+      editNote: (id, text) => set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, text } : n)) })),
+      resolveNote: (id, resolved) => set((s) => ({ notes: s.notes.map((n) => (n.id === id ? { ...n, resolvedAt: resolved ? Date.now() : undefined } : n)), openNote: resolved && s.noteFilter === 'open' ? null : s.openNote })),
+      deleteNote: (id) => set((s) => ({ notes: s.notes.filter((n) => n.id !== id), openNote: s.openNote === id ? null : s.openNote })),
       setLocked: (locked) => set({ locked }),
       setCalendarOpen: (calendarOpen) => set({ calendarOpen }),
       setDzOpen: (dzOpen) => set({ dzOpen }),
@@ -208,7 +222,7 @@ export const useApp = create<State>()(
       toast: (t) => {
         const id = uid('t');
         set((s) => ({ toasts: [...s.toasts.slice(-2), { ...t, id }] }));
-        setTimeout(() => get().dismissToast(id), t.tone === 'error' ? 9000 : 5000);
+        setTimeout(() => get().dismissToast(id), t.tone === 'error' ? 9000 : t.tone === 'mode' ? 2500 : 5000);
       },
       dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 
@@ -389,7 +403,12 @@ export const useApp = create<State>()(
     }),
     {
       name: 'cuetick-proto-v1',
-      partialize: (s) => ({ auth: s.auth, applied: s.applied, draft: s.draft, runtime: s.runtime, tickets: s.tickets, layout: s.layout, comments: s.comments, mode: s.mode, settings: s.settings, setupDone: s.setupDone }),
+      partialize: (s) => ({ auth: s.auth, applied: s.applied, draft: s.draft, runtime: s.runtime, tickets: s.tickets, layout: s.layout, notes: s.notes, minimap: s.minimap, mode: s.mode, settings: s.settings, setupDone: s.setupDone }),
+      merge: (saved, cur) => {
+        const p = (saved ?? {}) as Partial<State> & { comments?: OldThread[] };
+        const { comments, ...rest } = p;
+        return { ...cur, ...rest, notes: p.notes ?? (comments ? fromComments(comments) : cur.notes) };
+      },
       // a connection attempt does not survive a reload: finish it
       onRehydrateStorage: () => (s) => { if (s) Object.entries(s.runtime.accounts).forEach(([id, st]) => { if (st === 'connecting') setTimeout(() => useApp.getState().connectAccount(id), 0); }); },
     },

@@ -26,8 +26,7 @@ export const AutomationNode = memo(({ data, selected }: NodeProps & { data: D })
   if (!a) return null;
   const on = st === 'running' || st === 'enabled';
   const plat = autoPlatform(ctx.cfg, a);
-  const k = a.kind === 'calendar' || a.kind === 'station' ? kindLabel[a.kind] : `${kindLabel[a.kind]} · ${plat}`;
-  let cls = `an${on ? ' on' : ''}${st === 'failed' ? ' failed' : ''}${selected ? ' sel' : ''}`;
+  let cls = `an k-${a.kind}${on ? ' on' : ''}${st === 'failed' ? ' failed' : ''}${selected ? ' sel' : ''}`;
   if (!selected && ctx.relatedNodes.has(a.id)) cls += ' rel';
   if (ctx.connectingFrom && ctx.connectingFrom !== a.id) cls += ' dim';
   if (ctx.accountDrag) cls += ' dim';
@@ -35,16 +34,27 @@ export const AutomationNode = memo(({ data, selected }: NodeProps & { data: D })
   if (ctx.pendingNodes.has(a.id)) cls += ' pending';
   if (ctx.conflictNodes.has(a.id)) cls += ' conflict';
   return (
-    <div className={cls} title={st}>
-      <div className="ic"><KindIcon kind={a.kind} /></div>
+    <div className={cls} data-state={st}>
+      <span className="ntip" role="tooltip">{kindLabel[a.kind]}</span>
+      <div className="ic"><KindIcon kind={a.kind} size={32} /></div>
       <div style={{ minWidth: 0 }}>
-        <div className="k">{k}</div>
         <div className="n">{a.name}</div>
+        {(a.kind === 'bot' || a.kind === 'signal') && <div className="p">{plat}</div>}
       </div>
       <Handle type="source" position={Position.Right} id="out" className="h-src" isConnectable={ctx.editing} />
     </div>
   );
 });
+
+/** Edition: balance, neutral. Action: equity, green over the balance, red under it (R66). Not connected: its state. */
+function Balance({ acc }: { acc: Account }) {
+  const ctx = useCanvas();
+  const st = useApp((s) => accState(ctx.cfg, s.runtime, acc.id));
+  if (st !== 'connected') return <div className={`bal${st === 'reconnecting' ? ' amber' : ''}`}>{accLabel[st]}</div>;
+  if (ctx.editing) return <div className="bal">{money(acc.balance, acc.currency)}</div>;
+  const d = acc.equity - acc.balance;
+  return <div className={`bal${d > 0 ? ' pos' : d < 0 ? ' neg' : ''}`}>{money(acc.equity, acc.currency)}</div>;
+}
 
 function AccountRow({ acc, groupId }: { acc: Account; groupId: string }) {
   const ctx = useCanvas();
@@ -61,15 +71,12 @@ function AccountRow({ acc, groupId }: { acc: Account; groupId: string }) {
   if (ctx.editing) cls += ' editable';
   return (
     <div className={`${cls} nodrag`}
-      onClick={(e) => { e.stopPropagation(); select({ kind: 'node', id: acc.id }); }}
-      onPointerDown={(e) => { if (ctx.editing && e.button === 0) ctx.startAccountDrag(acc.id, e); }}>
+      onClick={(e) => { if (useApp.getState().tool === 'note') return; e.stopPropagation(); select({ kind: 'node', id: acc.id }); }}
+      onPointerDown={(e) => { if (ctx.editing && e.button === 0 && useApp.getState().tool === 'select') ctx.startAccountDrag(acc.id, e); }}>
       <span className={`tdot${st === 'connected' ? '' : st === 'reconnecting' || st === 'connecting' ? ' rec' : ' off'}`} />
       <Handle type="target" position={Position.Left} id={key} className="hit" isConnectableStart={false} />
-      <div style={{ minWidth: 0 }}>
-        <div className="an1">{acc.name}</div>
-        <div className="an2">{acc.platform} · {acc.server}</div>
-      </div>
-      <div className="bal">{st === 'connected' ? money(acc.balance, acc.currency) : accLabel[st]}</div>
+      <div className="an1">{acc.name}</div>
+      <Balance acc={acc} />
     </div>
   );
 }
@@ -78,14 +85,12 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
   const ctx = useCanvas();
   const g = ctx.cfg.groups.find((x) => x.id === data.id);
   const accounts = ctx.cfg.accounts.filter((a) => a.groupId === data.id);
-  const runtime = useApp((s) => s.runtime);
   const edit = useApp((s) => s.edit);
   const update = useUpdateNodeInternals();
   const sig = accounts.map((a) => a.id).join(',') + (g?.collapsed ? 'c' : '');
   useEffect(() => { update(data.id); }, [sig, data.id, update]);
   if (!g) return null;
   const key = `g:${g.id}`;
-  const connected = accounts.filter((a) => accState(ctx.cfg, runtime, a.id) === 'connected').length;
   const plats = [...new Set(accounts.map((a) => a.platform))];
   const pct = accounts.length ? accounts.reduce((s, a) => s + (a.equity - a.balance), 0) / accounts.reduce((s, a) => s + a.balance, 0) * 100 : 0;
   let cls = `gn${selected ? ' sel' : ''}`;
@@ -99,14 +104,14 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
   return (
     <div className={cls} data-drop-group={g.id}>
       <div className={`hd ${hdCls}`} style={hdCls === 'tgt-ok' ? { borderRadius: 8 } : undefined}>
-        <span className={`tdot big`} style={{ left: -22 }} />
-        <Handle type="target" position={Position.Left} id={key} className="hit" isConnectableStart={false} style={{ left: -12, width: 'calc(100% + 12px)' }} />
+        <span className={`tdot big`} style={{ left: -32 }} />
+        <Handle type="target" position={Position.Left} id={key} className="hit" isConnectableStart={false} style={{ left: -22, width: 'calc(100% + 22px)' }} />
         <div className="gic"><KindIcon kind="group" size={18} /></div>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className="gname">{g.name}</div>
-          <div className="gsub">{connected}/{accounts.length} connected · {plats.length === 0 ? 'Unknown' : plats.join(' + ')}</div>
+          <div className="gsub">{plats.join(' + ') || 'Unknown'}</div>
         </div>
-        {accounts.length > 0 && <span className={`pill-tag ${pct >= 0 ? 'green' : 'red'}`}>{pct >= 0 ? '+' : ''}{pct.toFixed(2)} %</span>}
+        {!ctx.editing && accounts.length > 0 && <span className={`pill-tag ${pct >= 0 ? 'green' : 'red'}`}>{pct >= 0 ? '+' : ''}{pct.toFixed(2)} %</span>}
         <button className="icon-btn nodrag" style={{ width: 26, height: 26 }} onClick={(e) => { e.stopPropagation(); edit((d) => { const x = d.groups.find((y) => y.id === g.id)!; x.collapsed = !x.collapsed; }); }} title={g.collapsed ? 'Expand' : 'Collapse'}>
           <ChevronDown size={16} strokeWidth={1} style={{ transform: g.collapsed ? undefined : 'rotate(180deg)' }} />
         </button>
@@ -138,12 +143,12 @@ export const AccountNode = memo(({ data, selected }: NodeProps & { data: D }) =>
     <div className={cls}>
       <span className={`tdot${st === 'connected' ? '' : st === 'reconnecting' || st === 'connecting' ? ' rec' : ' off'}`} />
       <Handle type="target" position={Position.Left} id={key} className="hit" isConnectableStart={false} />
-      <div className="gic" style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--soft2)', display: 'grid', placeItems: 'center' }}><KindIcon kind="account" size={17} /></div>
+      <div className="gic"><KindIcon kind="account" size={18} /></div>
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>{acc.name}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--c-5e686d)' }}>{acc.platform} · {acc.server}</div>
+        <div className="gname">{acc.name}</div>
+        <div className="gsub">{acc.platform}</div>
       </div>
-      <div className="bal" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 500 }}>{st === 'connected' ? money(acc.balance, acc.currency) : accLabel[st]}</div>
+      <Balance acc={acc} />
     </div>
   );
 });

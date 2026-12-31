@@ -8,7 +8,7 @@ import { useApp } from '../store/app';
 import type { Change, Conflict } from '../store/logic';
 import { Inspector } from './Inspector';
 import { Toasts } from '../ui/Toasts';
-import { CommentsPanel } from './Comments';
+import { NotesPanel } from './Notes';
 
 export function RightColumn({ changes, conflicts }: { changes: Change[]; conflicts: Conflict[] }) {
   const s = useApp();
@@ -62,7 +62,7 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
     )}
     <div className="right-col" ref={ref}>
       {showPill && !floatPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
-      {!s.dzOpen && (s.tool === 'comment' ? <CommentsPanel /> : s.canvasSearch ? <CanvasSearch /> : s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
+      {!s.dzOpen && (s.tool === 'note' ? <NotesPanel /> : s.canvasSearch ? <CanvasSearch /> : s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
     </div>
     </>
   );

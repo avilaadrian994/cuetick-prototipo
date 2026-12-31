@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { ChartLine, Waypoints, Settings, CircleHelp, PanelLeft, User, ChevronRight } from 'lucide-react';
+import { ChartLine, Workflow, Settings, CircleHelp, PanelLeft, User, ChevronRight } from 'lucide-react';
 import { Logo } from '../ui/Logo';
 import { useApp } from '../store/app';
 
@@ -18,7 +18,7 @@ export function Sidebar({ collapsed, onToggle, fixed }: { collapsed: boolean; on
       </div>
       {!collapsed && <div className="side-label">WORKSPACE</div>}
       {item('/dashboard', 'Dashboard', ChartLine)}
-      {item('/canvas', 'Canvas', Waypoints)}
+      {item('/canvas', 'Canvas', Workflow)}
       <div className="side-spacer" />
       {item('/settings', 'Settings', Settings)}
       {item('/help', 'Help', CircleHelp)}

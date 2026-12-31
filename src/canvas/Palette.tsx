@@ -55,7 +55,7 @@ export function Palette({ mobile }: { mobile?: boolean }) {
       const cv = document.querySelector('.cv') as HTMLElement | null; const r = cv?.getBoundingClientRect();
       const hit = document.elementFromPoint(e.clientX, e.clientY);
       const onCanvas = r && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom
-        && !hit?.closest('.palette, .right-col, .toolbar, .upill-float, .cmt-card, .dz-panel, .dz-btn');
+        && !hit?.closest('.palette, .right-col, .toolbar, .upill-float, .note-card, .dz-panel, .dz-btn');
       if (!onCanvas) return;
       const p = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY });
       add(st.k, { x: p.x - 30, y: p.y - 40 });

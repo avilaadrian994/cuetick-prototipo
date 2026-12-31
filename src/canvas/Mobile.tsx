@@ -4,6 +4,7 @@ import { Undo2, Redo2, MonitorSmartphone } from 'lucide-react';
 import { useApp } from '../store/app';
 import type { Mode } from '../store/app';
 import { Modal } from '../ui/Modal';
+import { ModeSeg } from './Toolbar';
 
 /** Phone controls: Edition/Action top left, undo/redo next to it. Zoom is by pinch. */
 export function MobileControls({ mode, onMode }: { mode: Mode; onMode: (m: Mode) => void }) {
@@ -11,10 +12,7 @@ export function MobileControls({ mode, onMode }: { mode: Mode; onMode: (m: Mode)
   const editing = mode === 'edition';
   return (
     <div className="m-top">
-      <div className="seg m-seg">
-        <button className={editing ? 'on' : ''} onClick={() => onMode('edition')}>Edition</button>
-        <button className={!editing ? 'on' : ''} onClick={() => onMode('action')}>Action</button>
-      </div>
+      <ModeSeg mode={mode} onMode={onMode} className="m-seg" />
       <div className="tb m-hist">
         <button className="tool" onClick={s.undo} disabled={!editing || !s.past.length} aria-label="Undo"><Undo2 size={18} strokeWidth={1} /></button>
         <button className="tool" onClick={s.redo} disabled={!editing || !s.future.length} aria-label="Redo"><Redo2 size={18} strokeWidth={1} /></button>
