@@ -4,7 +4,7 @@ import { NavLink, useParams } from 'react-router-dom';
 import { Globe, Send, SunMoon, Sun, Moon, Monitor } from 'lucide-react';
 import { Tip } from '../ui/Tip';
 import { Topbar } from '../shell/Topbar';
-import { Toasts } from '../ui/Toasts';
+import { PageToasts } from '../ui/Toasts';
 import { Modal } from '../ui/Modal';
 import { useApp } from '../store/app';
 import { PasswordInput } from '../auth/PasswordInput';
@@ -17,6 +17,7 @@ export default function Settings() {
     <>
       <Topbar crumb="Settings" sub={tab === 'telegram' ? 'Telegram' : tab === 'appearance' ? 'Appearance' : 'Time Zone'} />
       <div className="content">
+        <PageToasts />
         <div className="subnav-page">
           <nav className="subnav">
             <div className="sec-title" style={{ margin: '0 10px 10px' }}>General</div>
@@ -27,7 +28,6 @@ export default function Settings() {
           </nav>
           <div style={{ padding: '12px 0 80px' }}>{tab === 'telegram' ? <Telegram /> : tab === 'appearance' ? <Appearance /> : <TimeZone />}</div>
         </div>
-        <Toasts />
       </div>
     </>
   );

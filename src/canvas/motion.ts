@@ -74,12 +74,12 @@ export function runThumb(seg: HTMLElement, thumb: HTMLElement, mode: Mode, x1: n
   seg.animate([{ translate: '0' }, { translate: '4px' }, { translate: '-2px' }, { translate: '1px' }, { translate: '0' }], { duration: 360, delay: LAND - 20, easing: 'ease-out' });
 }
 
-const LAND = 280, WAVE = 1500;
+const LAND = 280, WAVE = 1500, BAND = 130;
 /** Share of the way covered at time t (0 to 1): it starts fast and slows down, like a ripple. `when` is its inverse. */
 const reach = (t: number) => 1.5 * t - .5 * t * t;
 const when = (r: number) => 1.5 - Math.sqrt(2.25 - 2 * Math.min(1, r));
 
-/** Entering Action: a light blue wave leaves the selector when the cyan lands and stops at the edges of the canvas.
+/** Entering Action: a faint, clear ripple leaves the selector when the cyan lands and stops at the edges of the canvas.
  *  Each active element lights up as the wave goes over it (`--hit`); `data-live` keeps them running while in Action. */
 export function useActionWave(canvas: RefObject<HTMLCanvasElement | null>, mode: Mode) {
   const last = useRef<Mode | null>(null);
@@ -97,28 +97,57 @@ export function useActionWave(canvas: RefObject<HTMLCanvasElement | null>, mode:
     const at = hits.map((e) => { const r = (e.querySelector('.ic, .tdot') ?? e).getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - box.left - x, r.top + r.height / 2 - box.top - y); });
     hits.forEach((e, i) => e.style.setProperty('--hit', `${Math.round(LAND + WAVE * when(at[i] / R))}ms`));
     cv.dataset.live = ''; cv.dataset.wave = '';
+    const under = cv.querySelector<HTMLCanvasElement>('.wave-dots')!;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    c.width = box.width * dpr; c.height = box.height * dpr;
-    const g = c.getContext('2d')!; g.scale(dpr, dpr);
+    const [g, ug] = [c, under].map((k) => { k.width = box.width * dpr; k.height = box.height * dpr; const q = k.getContext('2d')!; q.scale(dpr, dpr); return q; });
     const dark = document.documentElement.dataset.theme === 'dark';
-    const [soft, crest] = dark ? ['148,249,255', '148,249,255'] : ['94,232,245', '0,193,209'];
-    // each crest: how far behind the front it goes, its width and its strength
-    const crests = [[0, 74, 1], [66, 52, .6], [118, 38, .35]];
+    // the dots of the canvas: inside the ripple they are drawn here, pushed out of place, and hidden in the original
+    const grid = cv.querySelector<SVGElement>('.react-flow__background'), pat = grid?.querySelector('pattern'), dot = pat?.querySelector('circle');
+    const num = (e: Element | null | undefined, k: string) => Number(e?.getAttribute(k) ?? 0);
+    const [, tx = 0, ty = 0] = (pat?.getAttribute('patternTransform')?.match(/translate\((-?[\d.]+)[ ,]+(-?[\d.]+)/) ?? []).map(Number);
+    const gap = num(pat, 'width'), dr = num(dot, 'r'), gx = num(pat, 'x') + tx + num(dot, 'cx'), gy = num(pat, 'y') + ty + num(dot, 'cy');
+    const ink = dot ? getComputedStyle(dot).fill : '';
+    // the nodes give way a little as the ripple goes under them
+    const nudges = [...cv.querySelectorAll<HTMLElement>('.an, .gn, .sn')].map((e) => {
+      const r = e.getBoundingClientRect(), dx = r.left + r.width / 2 - box.left - x, dy = r.top + r.height / 2 - box.top - y, d = Math.hypot(dx, dy) || 1;
+      const to = (k: number) => ({ translate: `${(dx / d) * k}px ${(dy / d) * k}px` });
+      return e.animate([to(0), to(3.5), to(-1.5), to(0)], { duration: 520, delay: LAND + WAVE * when(d / R), easing: 'ease-in-out' });
+    });
+    const wipe = () => { g.clearRect(0, 0, box.width, box.height); ug.clearRect(0, 0, box.width, box.height); if (grid) grid.style.maskImage = ''; };
     const t0 = performance.now(); let raf = 0;
     const draw = (now: number) => {
       const t = (now - t0 - LAND) / WAVE;
-      g.clearRect(0, 0, box.width, box.height);
+      wipe();
       if (t >= 1) return;
       if (t > 0) {
-        const front = reach(t) * R;
-        const fade = Math.min(1, t * 12) * (1 - .55 * t) * Math.min(1, (1 - t) * 6);
-        for (const [behind, w, a] of crests) {
-          const r = front - behind; if (r <= 0) continue;
-          const inner = Math.max(0, r - w);
-          const grad = g.createRadialGradient(x, y, inner, x, y, r + 4);
-          const s = fade * a * (dark ? .75 : .8);
-          grad.addColorStop(0, `rgba(${soft},0)`); grad.addColorStop(.72, `rgba(${soft},${.32 * s})`); grad.addColorStop(.93, `rgba(${crest},${.5 * s})`); grad.addColorStop(1, `rgba(${crest},0)`);
-          g.fillStyle = grad; g.beginPath(); g.arc(x, y, r + 4, 0, Math.PI * 2); if (inner) { g.moveTo(x + inner, y); g.arc(x, y, inner, 0, Math.PI * 2, true); } g.fill();
+        const front = reach(t) * R, inner = Math.max(0, front - BAND);
+        const fade = Math.min(1, t * 10) * Math.min(1, (1 - t) * 5);
+        // a clear, whitish swell with a touch of blue on its edge
+        const ring = (r: number, w: number, k: number) => {
+          if (r <= 1) return;
+          const from = Math.max(0, r - w), grad = g.createRadialGradient(x, y, from, x, y, r);
+          const white = (dark ? .06 : .36) * k * fade, blue = (dark ? .07 : .11) * k * fade;
+          grad.addColorStop(0, 'rgba(255,255,255,0)'); grad.addColorStop(.55, `rgba(255,255,255,${white})`); grad.addColorStop(.86, `rgba(148,249,255,${blue})`); grad.addColorStop(1, 'rgba(148,249,255,0)');
+          g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+        };
+        ring(front, BAND, 1); ring(front - BAND * .75, BAND * .6, .5);
+        if (grid && gap > 4) {
+          const hole = `radial-gradient(circle at ${x}px ${y}px, #000 ${inner}px, transparent ${inner}px, transparent ${front}px, #000 ${front}px)`;
+          grid.style.maskImage = hole;
+          ug.fillStyle = ink; ug.beginPath();
+          const y0 = Math.max(0, y - front), y1 = Math.min(box.height, y + front);
+          for (let py = gy + Math.ceil((y0 - gy) / gap) * gap; py <= y1; py += gap) {
+            const out = Math.sqrt(Math.max(0, front * front - (py - y) ** 2)), hole2 = inner * inner - (py - y) ** 2, inn = hole2 > 0 ? Math.sqrt(hole2) : 0;
+            for (const [a, b] of inn ? [[x - out, x - inn], [x + inn, x + out]] : [[x - out, x + out]]) {
+              for (let px = gx + Math.ceil((a - gx) / gap) * gap; px < b; px += gap) {
+                const d = Math.hypot(px - x, py - y) || 1, u = (front - d) / BAND;
+                const lift = Math.sin(Math.PI * u) * fade, push = Math.sin(2 * Math.PI * u) * 9 * fade;
+                const qx = px + ((px - x) / d) * push, qy = py + ((py - y) / d) * push, q = dr * (1 + .7 * lift);
+                ug.moveTo(qx + q, qy); ug.arc(qx, qy, q, 0, Math.PI * 2);
+              }
+            }
+          }
+          ug.fill();
         }
       }
       raf = requestAnimationFrame(draw);
@@ -127,6 +156,6 @@ export function useActionWave(canvas: RefObject<HTMLCanvasElement | null>, mode:
     // once it is over, an element that starts later lights up at once
     const clear = () => { delete cv.dataset.wave; hits.forEach((e) => e.style.removeProperty('--hit')); };
     const end = setTimeout(clear, LAND + WAVE + 700);
-    return () => { cancelAnimationFrame(raf); clearTimeout(end); clear(); g.clearRect(0, 0, box.width, box.height); };
+    return () => { cancelAnimationFrame(raf); clearTimeout(end); clear(); wipe(); nudges.forEach((n) => n.cancel()); };
   }, [canvas, mode]);
 }

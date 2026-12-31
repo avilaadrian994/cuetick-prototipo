@@ -3,7 +3,7 @@ import { NavLink, useNavigate, useParams, useBlocker } from 'react-router-dom';
 import { User, Lock, LogOut } from 'lucide-react';
 import { Tip } from '../ui/Tip';
 import { Topbar } from '../shell/Topbar';
-import { Toasts } from '../ui/Toasts';
+import { PageToasts } from '../ui/Toasts';
 import { Modal } from '../ui/Modal';
 import { useApp } from '../store/app';
 import { PasswordInput, pwRules } from '../auth/PasswordInput';
@@ -15,6 +15,7 @@ export default function Profile() {
     <>
       <Topbar crumb="Profile" sub={sec === 'security' ? 'Security' : 'Information'} />
       <div className="content">
+        <PageToasts />
         <div className="subnav-page">
           <nav className="subnav">
             <NavLink to="/profile/information" className={() => (sec === 'information' ? 'active' : '')}><User size={16} strokeWidth={sec === 'information' ? 1.5 : 1} />Information</NavLink>
@@ -22,7 +23,6 @@ export default function Profile() {
           </nav>
           <div style={{ padding: '12px 0 80px' }}>{sec === 'security' ? <Security /> : <Account />}</div>
         </div>
-        <Toasts />
       </div>
     </>
   );

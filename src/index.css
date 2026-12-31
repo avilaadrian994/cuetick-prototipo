@@ -95,6 +95,7 @@ a { color: var(--cyan-d); }
 .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
 /* toasts */
+.toast-pin { position: sticky; top: 0; height: 0; z-index: 60; }
 .toasts { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 60; pointer-events: none; }
 .toast { pointer-events: auto; background: var(--c-ffffff); border-radius: 12px; border: 1px solid var(--line); box-shadow: var(--shadow-float); padding: 12px 16px; min-width: 320px; max-width: 460px; display: flex; gap: 12px; align-items: flex-start; animation: drop .2s ease-out; }
 .toast.mode { min-width: 0; border-color: var(--cyan-d); } :root[data-theme="dark"] .toast.mode { border-color: #94F9FF; }

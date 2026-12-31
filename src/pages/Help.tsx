@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Compass, Wallet, Bot, CalendarDays, ChartLine, Send, ChevronDown, ChevronRight, ChevronLeft, Play, X, Lightbulb, Bug, Paperclip, Info } from 'lucide-react';
 import { Topbar } from '../shell/Topbar';
-import { Toasts } from '../ui/Toasts';
+import { PageToasts } from '../ui/Toasts';
 import { Modal } from '../ui/Modal';
 import { useApp } from '../store/app';
 import { useTour } from '../shell/Tour';
@@ -50,6 +50,7 @@ export default function Help() {
     <>
       <Topbar crumb="Help" />
       <div className="content">
+        <PageToasts />
         <div className="help-grid" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 760px) 360px', gap: 16, padding: '36px 32px 80px', justifyContent: 'center' }}>
           <div>
             {view.kind === 'guide' ? <Guide v={view} back={(t) => setView(t ? { kind: 'topic', topic: t } : { kind: 'home' })} /> : (
@@ -137,7 +138,6 @@ export default function Help() {
             )}
           </div>
         </div>
-        <Toasts />
       </div>
       {channel && (
         <Modal onClose={closeForm} width={520}>

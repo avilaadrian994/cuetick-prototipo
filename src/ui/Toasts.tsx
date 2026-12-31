@@ -1,5 +1,9 @@
+import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useApp } from '../store/app';
+
+/** On a page that scrolls: keeps its messages at the top of what is on screen. Goes first inside `.content`. */
+export const PageToasts = ({ children }: { children?: ReactNode }) => <div className="toast-pin"><Toasts />{children}</div>;
 
 /** inline: rendered inside the Canvas floating stack, under the unapplied-changes bar and on the same centre. */
 export function Toasts({ top = 24, inline }: { top?: number; inline?: boolean }) {

@@ -380,6 +380,7 @@ function CanvasInner() {
           // Text fields keep their native menu (copy, paste).
           onPointerDownCapture={onPress} onPointerMoveCapture={onPressMove} onPointerUpCapture={onPressEnd}
           onContextMenu={(e) => { const id = e.ctrlKey && e.button === 0 && groupAt(e.target); if (id) openMenu({ id, x: e.clientX, y: e.clientY }); if (!(e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) e.preventDefault(); }}>
+          <canvas className="wave-dots" aria-hidden />
           <ReactFlow
             nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}

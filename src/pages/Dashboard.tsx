@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, CalendarDays, Wallet, Check, Tag, ListFilter, Search, Layers, Bot, Radio, Monitor, Copy, ArrowUp, Unplug, X, RefreshCwOff, SquareArrowOutUpRight } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Topbar } from '../shell/Topbar';
-import { Toasts } from '../ui/Toasts';
+import { PageToasts } from '../ui/Toasts';
+import { copy } from '../ui/copy';
 import { Tip } from '../ui/Tip';
 import { useApp } from '../store/app';
 import { floating, money } from '../store/logic';
@@ -195,6 +196,19 @@ export default function Dashboard() {
     <>
       <Topbar crumb="Dashboard" />
       <div className="content">
+        <PageToasts>
+          {syncFail && acc && (
+            <div className="toasts" style={{ top: 24 }}>
+              <div className="toast warning" role="status">
+                <RefreshCwOff size={18} strokeWidth={1.5} style={{ color: 'var(--amber)', flexShrink: 0, marginTop: 1 }} />
+                <div style={{ flex: 1 }}>
+                  <div className="t">Couldn't sync {acc.name}</div>
+                  <div className="d">Showing data from {syncFail.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}. Cuetick keeps retrying on its own.</div>
+                </div>
+              </div>
+            </div>
+          )}
+        </PageToasts>
         <div className="page" style={{ maxWidth: 1856, marginInline: "auto" }}>
           <div ref={pickRef} style={{ position: 'relative', display: 'inline-block', marginBottom: 20 }}>
             <button className="card row" style={{ padding: '10px 14px', gap: 12, minWidth: 300, cursor: 'pointer', textAlign: 'left' }} onClick={() => setPickOpen(!pickOpen)}>
@@ -345,18 +359,6 @@ export default function Dashboard() {
             </>
           )}
         </div>
-        <Toasts />
-        {syncFail && acc && (
-          <div className="toasts" style={{ top: 24 }}>
-            <div className="toast warning" role="status">
-              <RefreshCwOff size={18} strokeWidth={1.5} style={{ color: 'var(--amber)', flexShrink: 0, marginTop: 1 }} />
-              <div style={{ flex: 1 }}>
-                <div className="t">Couldn't sync {acc.name}</div>
-                <div className="d">Showing data from {syncFail.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}. Cuetick keeps retrying on its own.</div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </>
   );
@@ -390,7 +392,7 @@ function Detail({ t, close }: { t: Trade; close: () => void }) {
           {t.note && <div style={{ fontSize: 14, color: 'var(--text)' }}>{t.note}</div>}
           {t.exec === 'Pending' && <div className="help" style={{ fontSize: 13 }}>Waiting for the broker to confirm.</div>}
           <div className="sp" />
-          {t.ticket && <button className="btn" style={{ fontWeight: 400 }} onClick={(e) => { e.stopPropagation(); navigator.clipboard?.writeText(String(t.ticket)); s.toast({ tone: 'success', title: 'Ticket copied', detail: String(t.ticket) }); }}><span className="help" style={{ fontSize: 13 }}>Ticket</span>{t.ticket}<Copy size={14} strokeWidth={1} /></button>}
+          {t.ticket && <button className="btn" style={{ fontWeight: 400 }} onClick={(e) => { e.stopPropagation(); copy('Ticket', String(t.ticket), true); }}><span className="help" style={{ fontSize: 13 }}>Ticket</span>{t.ticket}<Copy size={14} strokeWidth={1} /></button>}
         </div>
       )}
     </div>

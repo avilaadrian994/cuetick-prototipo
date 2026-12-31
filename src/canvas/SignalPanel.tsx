@@ -1,4 +1,5 @@
 import { Copy } from 'lucide-react';
+import { copy } from '../ui/copy';
 import { useApp } from '../store/app';
 import { autoErrors, autoPlatform, autoState, platLabel } from '../store/logic';
 import type { Automation, Config } from '../data/types';
@@ -27,7 +28,7 @@ export function SignalPanel({ a, cfg, editing, nameError, upd }: { a: Automation
     <div className="field">
       {editing ? <Label>URL</Label> : <label className="lbl-row">URL<span className="opt">HTTP POST</span></label>}
       <div className="url"><span title={isNew ? undefined : url}>{isNew ? 'Available after Apply' : url}</span>
-        <button className="icon-btn" title="Copy URL" aria-label="Copy URL" disabled={isNew} onClick={() => { navigator.clipboard?.writeText(url).catch(() => {}); s.toast({ tone: 'success', title: 'URL copied' }); }}><Copy size={16} strokeWidth={1} /></button>
+        <button className="icon-btn" title="Copy URL" aria-label="Copy URL" disabled={isNew} onClick={() => copy('URL', url)}><Copy size={16} strokeWidth={1} /></button>
       </div>
     </div>
   );
