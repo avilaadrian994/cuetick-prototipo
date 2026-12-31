@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowRight, Check, Loader2, Plus, Trash2, X } from 'lucide-react';
+import { ArrowRight, Check, CircleAlert, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useApp } from '../store/app';
 import { accLabel, accState, accountsOf, autoState, groupPlatform, groupRunners, kindLabel, splitKey, targetName, targetPlatform } from '../store/logic';
@@ -8,6 +8,7 @@ import type { Account, Automation, Config, Group, Link } from '../data/types';
 
 import { DeletePrompt } from './CanvasPage';
 import { StationAction } from './StationAction';
+import { destOf, modeText } from '../store/station';
 import { BotPanel } from './BotPanel';
 import { SignalPanel } from './SignalPanel';
 import { CalendarPanel } from './CalendarPanel';
@@ -72,6 +73,7 @@ function LinkPanel({ l, cfg, editing }: { l: Link; cfg: Config; editing: boolean
       <Sec title="Scope">
         <div className="kv"><span>Source</span><span>{kindLabel[src.kind]} · {src.name}</span></div>
         <div className="kv"><span>Destination</span><span>{t === 'g' ? 'Group header' : 'Account'} · {targetName(cfg, l.target)}</span></div>
+        {src.kind === 'station' && <div className="kv"><span>Volume mode</span><span>{modeText(destOf(src, l.target))}</span></div>}
         <div className="kv"><span>Platform</span><span>{targetPlatform(cfg, l.target)}</span></div>
         {t === 'g' && <p className="help" style={{ margin: '6px 0 0' }}>A link to the header reaches every member, including accounts added later.</p>}
       </Sec>
@@ -183,53 +185,15 @@ function AutoPanel({ a, cfg, editing }: { a: Automation; cfg: Config; editing: b
   return (
     <>
       <Head k={kindLabel[a.kind]} name={a.name} />
+      {!editing && st !== 'enabled' && <div className="box amber ts-off"><CircleAlert size={18} strokeWidth={1.25} /><div><b>This station is disabled</b><p>Enable it to send new orders from it.</p></div></div>}
       {editing && (
         <Sec title="General">
           <TextField label="Name" value={a.name} error={nameError} onCommit={(v) => upd((x) => { x.name = v; })} />
-          {a.kind === 'station' && (
-            <div className="field" style={{ marginTop: 4 }}><label>Volume unit</label>
-              <div className="seg full">{(['Lots', 'Contracts'] as const).map((u) => <button key={u} className={a.unit === u ? 'on' : ''} onClick={() => upd((x) => { x.unit = u; })}>{u === 'Lots' ? 'Lots · CFD' : 'Contracts · Futures'}</button>)}</div>
-            </div>
-          )}
+          <div className="kv sw-row"><span id="cbs">Confirm before submitting</span><button className={`switch${a.confirmBeforeSubmit ? ' on' : ''}`} role="switch" aria-checked={!!a.confirmBeforeSubmit} aria-labelledby="cbs" onClick={() => upd((x) => { x.confirmBeforeSubmit = !x.confirmBeforeSubmit; })} /></div>
         </Sec>
       )}
       <State st={st}><button className={`switch${st === 'enabled' ? ' on' : ''}`} role="switch" aria-checked={st === 'enabled'} aria-label="Enabled" onClick={() => s.setWanted([a.id], st === 'enabled' ? 'disabled' : 'enabled')} /></State>
-      {editing && a.kind === 'station' && <StationDestinations a={a} cfg={cfg} upd={upd} />}
-      {!editing && a.kind === 'station' && <StationAction a={a} cfg={cfg} enabled={st === 'enabled'} />}
-      <Targets id={a.id} cfg={cfg} />
-    </>
-  );
-}
-
-function StationDestinations({ a, cfg, upd }: { a: Automation; cfg: Config; upd: (fn: (x: Automation) => void) => void }) {
-  const s = useApp();
-  const links = cfg.links.filter((l) => l.source === a.id);
-  const dest = (key: string) => a.destinations?.find((d) => d.targetKey === key) ?? { targetKey: key, mode: 'Mirror' as const, factor: 1 };
-  const setDest = (key: string, patch: Partial<NonNullable<Automation['destinations']>[number]>) => upd((x) => {
-    x.destinations = x.destinations ?? [];
-    const i = x.destinations.findIndex((d) => d.targetKey === key);
-    const cur = i >= 0 ? x.destinations[i] : { targetKey: key, mode: 'Mirror' as const, factor: 1 };
-    const next = { ...cur, ...patch };
-    if (i >= 0) x.destinations[i] = next; else x.destinations.push(next);
-  });
-  return (
-    <>
-      <Sec title={`Destinations · ${links.length}`}>
-        {links.map((l) => { const d = dest(l.target); return (
-          <div key={l.id} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, marginBottom: 8 }}>
-            <div className="row" style={{ justifyContent: 'space-between', fontSize: 13, fontWeight: 500 }}>{targetName(cfg, l.target)}<span className="help">{l.target.startsWith('g:') ? `Group · ${accountsOf(cfg, l.target).length}` : 'Account'}</span></div>
-            <div className="seg full" style={{ marginTop: 8 }}>{(['Mirror', 'Multiplier', 'Proportional'] as const).map((m) => <button key={m} className={d.mode === m ? 'on' : ''} onClick={() => setDest(l.target, { mode: m })}>{m}</button>)}</div>
-            {d.mode === 'Multiplier' && <div className="row" style={{ marginTop: 8 }}><span className="lbl">Factor ×</span><input className="input filled" style={{ width: 90, height: 32 }} type="number" step="0.1" min="0.01" value={d.factor} onChange={(e) => setDest(l.target, { factor: Number(e.target.value) })} /></div>}
-            {d.mode === 'Proportional' && <p className="help" style={{ margin: '8px 0 0' }}>Base volume × account balance ÷ 100,000 USD reference capital.</p>}
-            {d.mode === 'Mirror' && <p className="help" style={{ margin: '8px 0 0' }}>Each account gets the base volume.</p>}
-          </div>); })}
-        {!links.length && <p className="help">Draw links from the handle to choose destinations.</p>}
-      </Sec>
-      <Sec title="Orders">
-        <label className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>Confirm before submitting<button className={`switch${a.confirmBeforeSubmit ? ' on' : ''}`} onClick={() => upd((x) => { x.confirmBeforeSubmit = !x.confirmBeforeSubmit; })} /></label>
-        <p className="help" style={{ margin: '6px 0 0' }}>Switch to Action to send orders from this station.</p>
-        <button className="btn sm" style={{ marginTop: 8 }} onClick={() => s.setMode('action')}>Go to Action</button>
-      </Sec>
+      {editing ? <Targets id={a.id} cfg={cfg} /> : <StationAction a={a} cfg={cfg} enabled={st === 'enabled'} />}
     </>
   );
 }

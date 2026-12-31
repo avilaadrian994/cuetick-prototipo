@@ -31,7 +31,7 @@ export const seedConfig: Config = {
       { id: 'r-end', name: 'Day close', enabled: true, timing: 'range', weekly: true, days: ['Mon', 'Tue', 'Wed', 'Thu'], start: '21:00:00', end: '21:15:00', actions: [{ kind: 'Flatten', symbols: [] }] },
     ] },
     { id: 'bot-xau', kind: 'bot', name: 'XAU Replicator', platform: 'MT5', pkg: 'XAU Replicator', version: '1.4.0', executionMode: 'Live', tradeManagement: 'Own trades', params: { lotSize: 0.5, maxOpen: 3 } },
-    { id: 'ts-ny', kind: 'station', name: 'Buy at NY open', unit: 'Lots', confirmBeforeSubmit: false, destinations: [] },
+    { id: 'ts-ny', kind: 'station', name: 'Buy at NY open', confirmBeforeSubmit: false, destinations: [] },
     { id: 'bot-swing', kind: 'bot', name: 'Swing Bot', platform: 'MT5', pkg: 'XAU Replicator', version: '1.3.2', executionMode: 'Dry Run', tradeManagement: 'Own trades', params: { lotSize: 0.2, maxOpen: 5 } },
     { id: 'sig-tv', kind: 'signal', name: 'TradingView alerts', sign: '', timeout: 2 },
   ],
@@ -41,6 +41,7 @@ export const seedConfig: Config = {
     { id: 'l3', source: 'bot-xau', target: 'g:g-ftmo' },
     { id: 'l4', source: 'bot-xau', target: 'a:live-main' },
     { id: 'l5', source: 'bot-xau', target: 'a:live-scalp' },
+    { id: 'l10', source: 'ts-ny', target: 'g:g-ic' },
     { id: 'l6', source: 'ts-ny', target: 'a:solo-xau' },
     { id: 'l7', source: 'bot-swing', target: 'a:live-swing' },
     { id: 'l8', source: 'sig-tv', target: 'g:g-ic' },
@@ -111,7 +112,15 @@ export const market: Record<string, { bid: number; ask: number; size: number; di
 /** What is open at the broker. Trade Station, Account and Danger Zone all read it. The floating PnL matches equity - balance of seedConfig. */
 export const seedTickets = (): Ticket[] => {
   const today = (h: number, m: number) => new Date().setHours(h, m, 0, 0);
+  const ago = (h: number, m: number) => today(h, m) - 86_400_000;
   const xau = { instrument: 'XAU/USD', side: 'Buy' as const };
+  const ny = { origin: 'station' as const, originName: 'Buy at NY open' }; const tv = { origin: 'signal' as const, originName: 'TradingView alerts' };
+  let n = 0;
+  /** One trade with a ticket for each [account, volume, entry]. */
+  const many = (op: string, accs: [string, number, number][], t: Partial<Ticket> & Pick<Ticket, 'side' | 'origin' | 'at'>): Ticket[] => accs.map(([accountId, volume, entry]) => {
+    const instrument = t.instrument ?? 'XAU/USD'; n += 1;
+    return { ...t, id: `t${8 + n}`, op, number: (accountId === 'solo-xau' ? 30558140 : 71150410) + n, accountId, instrument, symbol: `${{ NAS100: 'US100' }[instrument] ?? instrument.replace('/', '')}${accountId === 'solo-xau' ? '' : '.a'}`, volume, entry };
+  });
   return [
     { ...xau, id: 't1', op: 'op1', number: 48213901, accountId: 'ftmo-01', symbol: 'XAUUSD', volume: 0.5, entry: 2641.2, sl: 2632, tp: 2664, origin: 'bot', originName: 'XAU Replicator', at: today(9, 31) },
     { ...xau, id: 't2', op: 'op1', number: 48213902, accountId: 'ftmo-03', symbol: 'XAUUSD', volume: 0.2, entry: 2641.9, sl: 2632, tp: 2664, origin: 'bot', originName: 'XAU Replicator', at: today(9, 31) },
@@ -121,5 +130,22 @@ export const seedTickets = (): Ticket[] => {
     { ...xau, id: 't6', op: 'op4', number: 30558127, accountId: 'solo-xau', symbol: 'XAUUSD', volume: 0.1, entry: 2638.4, sl: 2630, tp: 2660, origin: 'station', originName: 'Buy at NY open', at: today(9, 30) },
     { id: 't7', op: 'op5', number: 71150402, accountId: 'live-main', instrument: 'XAU/USD', symbol: 'XAUUSD.a', side: 'Sell', volume: 0.5, entry: 2668, sl: 2675, tp: 2650, origin: 'signal', originName: 'TradingView alerts', at: today(9, 52), pending: { type: 'Limit', expiry: 'GTC' } },
     { id: 't8', op: 'op5', number: 71150403, accountId: 'live-swing', instrument: 'XAU/USD', symbol: 'XAUUSD.a', side: 'Sell', volume: 0.3, entry: 2668, sl: 2675, tp: 2650, origin: 'signal', originName: 'TradingView alerts', at: today(9, 52), pending: { type: 'Limit', expiry: 'GTC' } },
+    /* Below, the floating PnL of each account adds up to zero, so its equity does not change. */
+    ...many('op6', [['live-main', 1, 2648.4], ['live-swing', 1, 2648.41], ['solo-xau', 1, 2648.42]], { side: 'Buy', sl: 2636, tp: 2668, ...ny, at: today(9, 55) }),
+    ...many('op7', [['live-main', 0.5, 1.0835]], { instrument: 'EUR/USD', side: 'Sell', origin: 'external', at: today(8, 55) }),
+    ...many('op8', [['live-main', 0.3, 2648.4], ['live-swing', 0.3, 2648.4]], { side: 'Sell', sl: 2662, tp: 2630, ...ny, at: ago(14, 10) }),
+    ...many('op9', [['live-main', 1, 21474]], { instrument: 'NAS100', side: 'Buy', origin: 'external', at: today(8, 40) }),
+    ...many('op10', [['live-swing', 0.2, 2651]], { side: 'Buy', sl: 2640, origin: 'external', at: today(8, 2) }),
+    ...many('op11', [['live-swing', 0.1, 2646.5]], { side: 'Sell', sl: 2660, ...tv, at: ago(16, 20) }),
+    ...many('op12', [['solo-xau', 0.2, 2647.1]], { side: 'Sell', origin: 'external', at: ago(15, 5) }),
+    ...many('op13', [['solo-xau', 0.1, 1.2758]], { instrument: 'GBP/USD', side: 'Buy', origin: 'external', at: ago(11, 30) }),
+    ...many('op14', [['live-main', 0.2, 1.084]], { instrument: 'EUR/USD', side: 'Buy', sl: 1.081, tp: 1.091, ...tv, at: today(7, 45) }),
+    ...many('op15', [['live-main', 1, 43208]], { instrument: 'US30', side: 'Sell', origin: 'external', at: ago(10, 15) }),
+    ...many('op16', [['live-swing', 0.1, 2649.4]], { side: 'Buy', origin: 'external', at: ago(9, 40) }),
+    ...many('op17', [['live-main', 1, 2640], ['live-swing', 1, 2640], ['solo-xau', 1, 2640]], { side: 'Buy', sl: 2630, tp: 2662, ...ny, at: today(9, 58), pending: { type: 'Limit', expiry: 'GTC' } }),
+    ...many('op18', [['live-main', 0.5, 1.0891]], { instrument: 'EUR/USD', side: 'Sell', sl: 1.0921, tp: 1.0831, origin: 'external', at: today(9, 20), pending: { type: 'Limit', expiry: 'GTC' } }),
+    ...many('op19', [['live-main', 0.5, 2661.5]], { side: 'Buy', sl: 2650, tp: 2680, origin: 'bot', originName: 'XAU Replicator', at: today(8, 48), pending: { type: 'Stop', expiry: 'Today' } }),
+    ...many('op20', [['live-main', 0.5, 2655], ['live-swing', 0.5, 2655]], { side: 'Buy', sl: 2645, tp: 2675, ...ny, at: today(8, 15), pending: { type: 'Stop Limit', limit: 2654, expiry: 'Today' } }),
+    ...many('op21', [['live-swing', 0.5, 2636], ['solo-xau', 0.5, 2635.5]], { side: 'Sell', sl: 2646, tp: 2616, ...ny, at: ago(13, 5), pending: { type: 'Stop Limit', limit: 2637, expiry: 'GTC' } }),
   ];
 };

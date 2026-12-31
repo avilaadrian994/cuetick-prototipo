@@ -1,142 +1,137 @@
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, Loader2, Minus, Plus, TriangleAlert } from 'lucide-react';
 import { useApp } from '../store/app';
-import { accountsOf, floating, kindLabel, reachedAccounts, signedMoney, uid } from '../store/logic';
+import { uid } from '../store/logic';
+import { broker, entryError, expiryText, lots, orderRows, parseNum, price, sideError } from '../store/station';
+import type { Outcome, Row } from '../store/station';
+import { wallNow } from '../store/rules';
 import { market } from '../data/seed';
-import type { Automation, Config, Ticket } from '../data/types';
-import { Sec } from './parts';
+import type { Automation, Config } from '../data/types';
+import { Sec, clock } from './parts';
 import { Modal } from '../ui/Modal';
+import { OpenTrades } from './OpenTrades';
+import { Expiry } from './Expiry';
 
-const num = (v: string) => Number(v.replace(/,/g, '')) || undefined;
+type Side = 'Buy' | 'Sell';
+const TYPES = ['Market', 'Limit', 'Stop', 'Stop Limit'] as const;
+const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
+export const Skipped = ({ why }: { why: string }) => <span className="skip">Skipped · {why}</span>;
 
+/** A Trade Station in Action: New order and Open trades (R109 to R112). */
 export function StationAction({ a, cfg, enabled }: { a: Automation; cfg: Config; enabled: boolean }) {
   const s = useApp();
   const [tab, setTab] = useState<'new' | 'open'>('new');
   const [inst, setInst] = useState('XAU/USD');
-  const [vol, setVol] = useState('0.50');
-  const [type, setType] = useState<'Market' | 'Limit' | 'Stop' | 'Stop Limit'>('Market');
-  const [sl, setSl] = useState(''); const [tp, setTp] = useState('');
-  const [entry, setEntry] = useState('2,650.00'); const [limit, setLimit] = useState('2,652.00'); const [exp, setExp] = useState('GTC');
-  const [sending, setSending] = useState<null | 'Buy' | 'Sell'>(null);
-  const [review, setReview] = useState<null | 'Buy' | 'Sell'>(null);
-  const accs = reachedAccounts(cfg, a.id);
-  // open trades of the linked accounts that are connected, whatever opened them (R112)
-  const tickets = s.tickets.filter((t) => accs.some((x) => x.id === t.accountId) && s.runtime.accounts[t.accountId] === 'connected');
-  const positions = tickets.filter((t) => !t.pending); const orders = tickets.filter((t) => t.pending);
-  const accName = (t: Ticket) => cfg.accounts.find((x) => x.id === t.accountId)!.name;
-  const from = (t: Ticket) => (t.origin === 'external' ? 'External' : t.originName ?? kindLabel[t.origin]);
-  const quote = market[inst];
-  const links = cfg.links.filter((l) => l.source === a.id);
-  const volFor = (accId: string) => {
-    const l = links.find((x) => accountsOf(cfg, x.target).some((y) => y.id === accId));
-    const d = a.destinations?.find((x) => x.targetKey === l?.target);
-    const base = Number(vol) || 0;
-    const acc = cfg.accounts.find((x) => x.id === accId)!;
-    if (d?.mode === 'Multiplier') return base * d.factor;
-    if (d?.mode === 'Proportional') return Math.round((base * acc.balance) / 100000 * 100) / 100;
-    return base;
-  };
-  const skipReason = (accId: string) => {
-    const acc = cfg.accounts.find((x) => x.id === accId)!;
-    if (s.runtime.accounts[accId] !== 'connected') return 'Disconnected';
-    if (!acc.linkedSymbols.some((x) => x.instrument === inst)) return `No symbol linked for ${inst}`;
-    return null;
-  };
-  const send = async (side: 'Buy' | 'Sell') => {
-    setReview(null);
-    setSending(side);
-    await new Promise((r) => setTimeout(r, 1100));
-    setSending(null);
-    const lines = accs.map((x) => { const why = skipReason(x.id); return why ? { text: `${x.name} · skipped · ${why}`, tone: 'error' as const } : { text: `${x.name} · ${side} ${volFor(x.id).toFixed(2)} ${a.unit === 'Contracts' ? 'contracts' : 'lots'} · ${type === 'Market' ? 'filled' : 'placed'}` }; });
-    const ok = lines.filter((l) => !l.tone).length;
-    s.toast({ tone: ok === accs.length ? 'success' : ok === 0 ? 'error' : 'warning', title: `${side} ${inst} · ${ok} of ${accs.length} accounts`, lines });
-    const op = uid('op');
-    s.addTickets(accs.filter((x) => !skipReason(x.id)).map((x) => ({
-      op, accountId: x.id, instrument: inst, symbol: x.linkedSymbols.find((y) => y.instrument === inst)!.symbol, side, volume: volFor(x.id),
-      entry: type === 'Market' ? (side === 'Buy' ? quote.ask : quote.bid) : num(entry) ?? quote.bid, sl: num(sl), tp: num(tp), origin: 'station' as const, originName: a.name,
-      ...(type === 'Market' ? {} : { pending: { type, limit: type === 'Stop Limit' ? num(limit) : undefined, expiry: exp } }),
-    })));
-  };
-  const go = (side: 'Buy' | 'Sell') => (a.confirmBeforeSubmit ? setReview(side) : send(side));
+  const [vol, setVol] = useState('1.00');
+  const [refId, setRefId] = useState('');
+  const [type, setType] = useState<(typeof TYPES)[number]>('Market');
+  const [f, setF] = useState({ entry: '', limit: '', sl: '', tp: '' });
+  const [exp, setExp] = useState('GTC');
+  const [err, setErr] = useState<string | null>(null);
+  const [review, setReview] = useState<Side | null>(null);
+  const [sent, setSent] = useState<{ rows: Row[]; out: Record<string, Outcome>; head: string; fill: string } | null>(null);
+  const base = parseNum(vol) ?? 0;
+  const now = wallNow(s.settings.tz);
+  const rows = orderRows(a, cfg, s.runtime, inst, base, now);
+  const go = rows.filter((r) => !r.skip);
+  // The reference only shows prices: a connected account that trades the instrument
+  const refs = [...new Map(rows.filter((r) => r.symbol && s.runtime.accounts[r.acc.id] === 'connected').map((r) => [r.acc.id, r.acc])).values()];
+  const ref = refs.find((x) => x.id === refId) ?? refs[0];
+  const quote = ref && market[inst];
+  const pending = type !== 'Market';
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => { setF({ ...f, [k]: e.target.value }); setErr(null); };
+  const symbol = ref?.linkedSymbols.find((x) => x.instrument === inst)?.symbol ?? inst;
+  const p = (v: string) => { const n = parseNum(v); return n === undefined ? '' : price(n, inst); };
 
-  if (!enabled) return (
-    <Sec title="New order"><p className="help">The station is disabled. Enable it above to send orders. Positions already at the broker keep running.</p></Sec>
-  );
+  const check = (side: Side): string | null => {
+    if (!(base >= 0.01)) return 'Enter a volume of 0.01 lots or more.';
+    const m = market[inst]; const n = { entry: parseNum(f.entry), limit: parseNum(f.limit), sl: parseNum(f.sl), tp: parseNum(f.tp) };
+    for (const [k, l] of [['entry', 'Entry price'], ['limit', 'Limit price'], ['sl', 'Stop loss'], ['tp', 'Take profit']] as const) if (f[k].trim() && !((n[k] ?? 0) > 0) && (k === 'sl' || k === 'tp' || pending)) return `${l} must be a number.`;
+    if (pending && n.entry === undefined) return 'Enter an entry price.';
+    if (type === 'Stop Limit' && n.limit === undefined) return 'Enter a limit price.';
+    if (pending && exp !== 'GTC' && exp !== 'Today' && !(+new Date(exp) > +now)) return 'Choose an expiration in the future.';
+    const e = (pending && entryError(side, type, n.entry!, inst)) || sideError(side, pending ? n.entry! : side === 'Buy' ? m.bid : m.ask, n.sl, n.tp);
+    return e ? `${e}.` : null;
+  };
+  const press = (side: Side) => { const e = check(side); setErr(e); if (e) return; if (a.confirmBeforeSubmit) setReview(side); else send(side); };
+  const send = async (side: Side) => {
+    setReview(null);
+    const m = market[inst]; const op = uid('op'); const at = pending ? parseNum(f.entry)! : side === 'Buy' ? m.ask : m.bid;
+    const batch = rows; const ids = batch.filter((r) => !r.skip).map((r) => r.acc.id); const mode = s.broker; s.setBroker('ok');
+    setSent({ rows: batch, out: Object.fromEntries(ids.map((id) => [id, 'sending'])), head: `${side} ${lots(base)} ${symbol} · ${type} · ${clock(Date.now())}`, fill: `${pending ? 'Placed' : 'Filled'} · ${price(at, inst)}` });
+    await broker(ids, mode, (id, o) => {
+      const r = batch.find((x) => x.acc.id === id)!;
+      if (o === 'done') useApp.getState().addTickets([{
+        op, accountId: id, instrument: inst, symbol: r.symbol!, side, volume: r.vol, entry: at, sl: parseNum(f.sl), tp: parseNum(f.tp), origin: 'station', originName: a.name,
+        ...(type === 'Market' ? {} : { pending: { type, limit: type === 'Stop Limit' ? parseNum(f.limit) : undefined, expiry: exp } }),
+      }]);
+      setSent((x) => x && { ...x, out: { ...x.out, [id]: o } });
+    });
+  };
+  const price$ = (k: keyof typeof f, label: string, ph: string) => <div className="field"><label htmlFor={`o-${k}`}>{label}</label><input id={`o-${k}`} className="input filled" inputMode="decimal" autoComplete="off" placeholder={ph} value={f[k]} onChange={set(k)} onBlur={() => parseNum(f[k]) !== undefined && setF({ ...f, [k]: p(f[k]) })} /></div>;
+  const step = (d: number) => { setErr(null); setVol(Math.max(0.01, Math.round((base + d) * 100) / 100).toFixed(2)); };
+
   return (
     <>
-      <div className="seg full" style={{ marginTop: 18 }}>
-        <button className={tab === 'new' ? 'on' : ''} onClick={() => setTab('new')}>New order</button>
-        <button className={tab === 'open' ? 'on' : ''} onClick={() => setTab('open')}>Open trades · {tickets.length}</button>
-      </div>
-      {tab === 'new' ? (
-        <>
-          <Sec title="Order" first>
-            <div className="row" style={{ gap: 10 }}>
-              <div className="field" style={{ flex: 1.2 }}><label>Instrument</label><select className="input filled" value={inst} onChange={(e) => setInst(e.target.value)}>{cfg.instruments.map((x) => <option key={x}>{x}</option>)}</select></div>
-              <div className="field" style={{ flex: 1 }}><label>Volume ({a.unit === 'Contracts' ? 'contracts' : 'lots'})</label><input className="input filled" value={vol} onChange={(e) => setVol(e.target.value)} /></div>
-            </div>
-            <div className="field"><label>Order type</label><div className="seg full">{(['Market', 'Limit', 'Stop', 'Stop Limit'] as const).map((t) => <button key={t} className={type === t ? 'on' : ''} style={{ padding: '0 4px', fontSize: 12, whiteSpace: 'nowrap' }} onClick={() => setType(t)}>{t}</button>)}</div></div>
-            {type !== 'Market' && (
-              <div className="row" style={{ gap: 10 }}>
-                <div className="field" style={{ flex: 1 }}><label>Entry price</label><input className="input filled" value={entry} onChange={(e) => setEntry(e.target.value)} /></div>
-                {type === 'Stop Limit' && <div className="field" style={{ flex: 1 }}><label>Limit price</label><input className="input filled" value={limit} onChange={(e) => setLimit(e.target.value)} /></div>}
-                <div className="field" style={{ flex: 1 }}><label>Expiration</label><select className="input filled" value={exp} onChange={(e) => setExp(e.target.value)}><option>GTC</option><option>Today</option><option>Specified</option></select></div>
-              </div>
-            )}
-            <div className="row" style={{ gap: 10 }}>
-              <div className="field" style={{ flex: 1 }}><label>Stop Loss</label><input className="input filled" placeholder="Optional" value={sl} onChange={(e) => setSl(e.target.value)} /></div>
-              <div className="field" style={{ flex: 1 }}><label>Take Profit</label><input className="input filled" placeholder="Optional" value={tp} onChange={(e) => setTp(e.target.value)} /></div>
-            </div>
-            <div className="kv" style={{ background: 'var(--soft2)', borderRadius: 8, padding: '8px 10px' }}><span style={{ fontSize: 12 }}>Reference<br />{accs[0]?.name ?? '-'}</span><span style={{ fontSize: 12 }}>Bid {quote.bid.toLocaleString('en-US', { minimumFractionDigits: quote.digits })}<br />Ask {quote.ask.toLocaleString('en-US', { minimumFractionDigits: quote.digits })}</span></div>
-          </Sec>
-          <Sec title={`Volume per account · ${accs.filter((x) => !skipReason(x.id)).length} of ${accs.length}`}>
-            {accs.map((x) => { const why = skipReason(x.id); return (
-              <div key={x.id} className="kv"><span className="row"><span className={`dot ${why ? 'gray' : 'green'}`} />{x.name}</span><span style={why ? { color: 'var(--red-d)', fontWeight: 400, fontSize: 12 } : undefined}>{why ?? volFor(x.id).toFixed(2)}</span></div>); })}
-            {!accs.length && <p className="help">No destinations. Link the station in Edition.</p>}
-          </Sec>
-          <div className="row" style={{ gap: 8, marginTop: 16 }}>
-            <button className="btn" style={{ flex: 1, height: 40, background: 'var(--c-e8f3fb)', borderColor: 'var(--c-bfd9ec)', color: 'var(--c-1d5e8c)' }} disabled={!!sending || !accs.length || !(Number(vol) > 0)} onClick={() => go('Buy')}>{sending === 'Buy' ? <Loader2 size={14} className="spin" /> : null}Buy</button>
-            <button className="btn" style={{ flex: 1, height: 40, background: 'var(--c-ffffff)', borderColor: 'var(--c-d7dcdf)', color: 'var(--c-0f1214)' }} disabled={!!sending || !accs.length || !(Number(vol) > 0)} onClick={() => go('Sell')}>{sending === 'Sell' ? <Loader2 size={14} className="spin" /> : null}Sell</button>
+      <div className="sec ts-tabs"><div className="seg full" role="tablist">
+        <button role="tab" aria-selected={tab === 'new'} className={tab === 'new' ? 'on' : ''} onClick={() => setTab('new')}>New order</button>
+        <button role="tab" aria-selected={tab === 'open'} className={tab === 'open' ? 'on' : ''} onClick={() => setTab('open')}>Open trades</button>
+      </div></div>
+      {tab === 'open' ? <OpenTrades a={a} cfg={cfg} /> : sent ? <Sent sent={sent} onOpen={() => { setSent(null); setTab('open'); }} onNew={() => setSent(null)} /> : (
+        <fieldset className="ord" disabled={!enabled}>
+          <div className="sec-title">Order</div>
+          <div className="two">
+            <div className="field"><label htmlFor="o-i">Instrument</label><select id="o-i" className="input filled" value={inst} onChange={(e) => { setInst(e.target.value); setF({ entry: '', limit: '', sl: '', tp: '' }); setErr(null); }}>{cfg.instruments.filter((x) => market[x]).map((x) => <option key={x}>{x}</option>)}</select></div>
+            <div className="field"><label htmlFor="o-v">Volume (lots)</label><div className="stepv"><button type="button" aria-label="Less volume" onClick={() => step(-0.01)}><Minus size={14} strokeWidth={1.25} /></button><input id="o-v" inputMode="decimal" autoComplete="off" value={vol} onChange={(e) => { setVol(e.target.value); setErr(null); }} onBlur={() => base > 0 && setVol((Math.round(base * 100) / 100).toFixed(2))} /><button type="button" aria-label="More volume" onClick={() => step(0.01)}><Plus size={14} strokeWidth={1.25} /></button></div></div>
           </div>
-        </>
-      ) : (<>
-        <Sec title={`Positions · ${positions.length}`} first>
-          {positions.map((p) => { const pnl = floating(p); return (
-            <div key={p.id} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10, marginBottom: 8 }}>
-              <div className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
-                <span className="row"><span className={p.side === 'Buy' ? 'tag-buy' : 'tag-sell'}>{p.side}</span><b style={{ fontWeight: 500 }}>{p.symbol}</b> {p.volume.toFixed(2)}</span>
-                <span className={pnl > 0 ? 'pos' : pnl < 0 ? 'neg' : undefined} style={{ fontWeight: 500 }}>{signedMoney(pnl)}</span>
-              </div>
-              <div className="help" style={{ margin: '4px 0 8px' }}>{accName(p)} · {from(p)} · open {p.entry}</div>
-              <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-                <button className="btn sm" onClick={() => s.toast({ tone: 'success', title: 'Stop Loss moved to entry', detail: `${accName(p)} · ${p.symbol}` })}>Break even</button>
-                <button className="btn sm" onClick={() => { s.closeTickets([p.id], 0.5); s.toast({ tone: 'success', title: 'Closed 50 %', detail: `${accName(p)} · ${p.symbol}` }); }}>Partial close 50 %</button>
-                <button className="btn sm danger" onClick={() => { s.closeTickets([p.id]); s.toast({ tone: 'success', title: 'Position closed', detail: `${accName(p)} · ${p.symbol} · ${signedMoney(pnl)} USD` }); }}>Close</button>
-              </div>
-            </div>); })}
-          {!positions.length && <p className="help">No open positions from this station's destinations.</p>}
-        </Sec>
-        {orders.length > 0 && <Sec title={`Pending · ${orders.length}`}>
-          {orders.map((p) => (
-            <div key={p.id} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10, marginBottom: 8 }}>
-              <div className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
-                <span className="row"><span className={p.side === 'Buy' ? 'tag-buy' : 'tag-sell'}>{p.side}</span><b style={{ fontWeight: 500 }}>{p.symbol}</b> {p.volume.toFixed(2)}</span>
-                <span>{p.pending!.type} {p.entry}</span>
-              </div>
-              <div className="help" style={{ margin: '4px 0 8px' }}>{accName(p)} · {from(p)} · {p.pending!.expiry}</div>
-              <button className="btn sm danger" onClick={() => { s.closeTickets([p.id]); s.toast({ tone: 'success', title: 'Order cancelled', detail: `${accName(p)} · ${p.symbol}` }); }}>Cancel order</button>
+          <div className="field"><label htmlFor="o-r">Reference</label><select id="o-r" className="input filled" value={ref?.id ?? ''} disabled={!ref} onChange={(e) => setRefId(e.target.value)}>{refs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}{!ref && <option value="">No account available</option>}</select>
+            <div className="quote"><span>Bid</span><b>{quote ? price(quote.bid, inst) : '-'}</b><span>Ask</span><b>{quote ? price(quote.ask, inst) : '-'}</b></div></div>
+          <div className="field"><label id="o-t">Order type</label><div className="seg full tight" role="group" aria-labelledby="o-t">{TYPES.map((t) => <button type="button" key={t} className={type === t ? 'on' : ''} aria-pressed={type === t} onClick={() => { setType(t); setErr(null); }}>{t}</button>)}</div></div>
+          {type === 'Stop Limit' && <div className="two">{price$('entry', 'Entry price', 'Price')}{price$('limit', 'Limit price', 'Price')}</div>}
+          {pending && type !== 'Stop Limit' && price$('entry', 'Entry price', 'Price')}
+          <div className="two">{price$('sl', 'Stop loss', 'Optional')}{price$('tp', 'Take profit', 'Optional')}</div>
+          {pending && <Expiry id="o-e" v={exp} onChange={(v) => { setExp(v); setErr(null); }} />}
+          {enabled && <Sec title="Targets">
+            {rows.map((r) => <div key={r.acc.id} className={`tg${r.skip ? ' off' : ''}`}><span>{r.acc.name} · {r.symbol ?? inst}<small>{r.via}</small></span>{r.skip ? <Skipped why={r.skip} /> : <b>{lots(r.vol)}</b>}</div>)}
+            {!rows.length && <p className="none">No targets yet</p>}
+          </Sec>}
+          <div className="ts-foot">
+            {err && <p className="err" role="alert">{err}</p>}
+            <div className="two">
+              <button type="button" className="btn h36 buy" disabled={!go.length} onClick={() => press('Buy')}><ArrowUpRight size={16} strokeWidth={1.25} />Buy</button>
+              <button type="button" className="btn h36 sell" disabled={!go.length} onClick={() => press('Sell')}><ArrowDownRight size={16} strokeWidth={1.25} />Sell</button>
             </div>
-          ))}
-        </Sec>}
-      </>)}
+          </div>
+        </fieldset>
+      )}
       {review && (
-        <Modal onClose={() => setReview(null)}>
+        <Modal onClose={() => setReview(null)} width={480} className="rv">
           <h3>Review order</h3>
-          <p className="sub">{review} {inst} · {type} · base {vol} {a.unit === 'Contracts' ? 'contracts' : 'lots'}{sl && ` · SL ${sl}`}{tp && ` · TP ${tp}`}</p>
-          {accs.map((x) => { const why = skipReason(x.id); return <div key={x.id} className="kv"><span>{x.name}</span><span style={why ? { color: 'var(--red-d)' } : undefined}>{why ?? volFor(x.id).toFixed(2)}</span></div>; })}
-          <div className="actions"><button className="btn" onClick={() => setReview(null)}>Cancel</button><button className="btn dark" onClick={() => send(review)}>Send {review}</button></div>
+          <div className="sec-title">Instructions</div>
+          {([['Station', a.name], ['Order', `${review} · ${type} · ${symbol}`], ...(pending ? [['Entry price', p(f.entry)], ...(type === 'Stop Limit' ? [['Limit price', p(f.limit)]] : []), ['Expiration', expiryText(exp)]] : []), ['Stop loss · Take profit', `${p(f.sl) || 'None'} · ${p(f.tp) || 'None'}`], ['Reference', quote ? `${review === 'Buy' ? 'Ask' : 'Bid'} ${price(review === 'Buy' ? quote.ask : quote.bid, inst)}` : '-']] as [string, string][]).map(([k, v]) => <div key={k} className="kv"><span>{k}</span><span>{v}</span></div>)}
+          <div className="sec-title">Accounts · {go.length} of {rows.length}</div>
+          {rows.map((r) => <div key={r.acc.id} className="kv"><span className="row"><span className={`dot ${r.skip ? 'gray' : 'green'}`} />{r.acc.name}</span>{r.skip ? <Skipped why={r.skip} /> : <span>{lots(r.vol)}</span>}</div>)}
+          <div className="two"><button className="btn h36" onClick={() => setReview(null)}>Back</button><button className={`btn h36 ${review.toLowerCase()}`} disabled={!go.length} onClick={() => send(review)}>Confirm and {review.toLowerCase()}</button></div>
         </Modal>
       )}
     </>
+  );
+}
+
+/** What each account did with the order (4702 E3). A skipped account never stops the others. */
+function Sent({ sent, onOpen, onNew }: { sent: { rows: Row[]; out: Record<string, Outcome>; head: string; fill: string }; onOpen: () => void; onNew: () => void }) {
+  const st = Object.values(sent.out); const done = st.filter((x) => x === 'done').length; const busy = st.some((x) => x === 'sending' || x === 'checking');
+  const all = done === sent.rows.length; const skipped = sent.rows.some((r) => r.skip); const failed = st.includes('failed');
+  return (
+    <div className="ord">
+      <div className={`box ts-res ${busy ? '' : done ? 'ok' : 'red'}`} role="status">{busy ? <Loader2 size={16} className="spin" /> : done ? <Check size={16} strokeWidth={1.25} /> : <TriangleAlert size={16} strokeWidth={1.25} />}<div><b>{busy ? 'Sending the order...' : done ? `Sent to ${all ? '' : `${done} of `}${sent.rows.length} account${sent.rows.length === 1 ? '' : 's'}` : 'The order was not sent'}</b><p>{sent.head}</p></div></div>
+      <Sec title="Result per account">
+        {sent.rows.map((r) => { const o = sent.out[r.acc.id]; return <div key={r.acc.id} className="kv"><span className="row"><span className={`dot ${o === 'done' ? 'green' : o === 'failed' ? 'red' : 'gray'}`} />{r.acc.name}</span>
+          {r.skip ? <Skipped why={r.skip} /> : <span className={o === 'failed' ? 'neg' : ''}>{o === 'done' ? sent.fill : o === 'failed' ? 'Failed · rejected by the broker' : `${cap(o)}...`}</span>}</div>; })}
+        {st.includes('checking') && <p className="none">No response from the broker. Checking what happened before you can send it again.</p>}
+        {!busy && (skipped || failed) && <p className="none">{skipped && 'Skipped accounts did not receive the order. '}{failed && 'The broker rejected the failed ones. '}{done > 0 && 'The other accounts went ahead.'}</p>}
+      </Sec>
+      <div className="ts-foot"><div className="two"><button className="btn h36" onClick={onOpen}>View open trades</button><button className="btn dark h36" disabled={busy} onClick={onNew}>New order</button></div></div>
+    </div>
   );
 }

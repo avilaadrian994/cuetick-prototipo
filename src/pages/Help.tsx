@@ -127,6 +127,8 @@ export default function Help() {
                   <div style={{ display: 'grid', gap: 8 }}>
                     <button className="btn" onClick={() => { s.simulateIssues(); s.setMode('action'); s.setCanvasSearch(false); s.setTool('select'); s.setDzOpen(false); nav('/canvas'); }}>Show sample issues</button>
                     <button className="btn" onClick={() => { s.setOffline(!s.offline); if (!s.offline) s.setDzOpen(true); }}>{s.offline ? 'Go back online' : 'Simulate no connection'}</button>
+                    <button className="btn" aria-pressed={s.broker === 'reject'} onClick={() => { s.setBroker('reject'); s.toast({ tone: 'info', title: 'The broker will reject one ticket', detail: 'Only in the next request you send from a Trade Station.' }); }}>Reject the next request</button>
+                    <button className="btn" aria-pressed={s.broker === 'silent'} onClick={() => { s.setBroker('silent'); s.toast({ tone: 'info', title: 'The broker will take long to answer', detail: 'Only in the next request you send from a Trade Station.' }); }}>Delay the next request</button>
                     <button className="btn" onClick={() => { s.resetDemo(); s.toast({ tone: 'success', title: 'Sample data restored' }); }}>Restore sample data</button>
                   </div>
                 </div>

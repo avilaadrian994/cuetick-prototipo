@@ -7,7 +7,7 @@ import { CalendarDays } from 'lucide-react';
 import { useApp } from '../store/app';
 import { wallNow } from '../store/rules';
 import { StopFirst } from './StopFirst';
-import { canLink, groupRunners, blockers, diff, splitKey, groupPlatform } from '../store/logic';
+import { canLink, groupRunners, blockers, diff, splitKey, groupPlatform, targetName } from '../store/logic';
 import type { Validity } from '../store/logic';
 import { CanvasCtx } from './ctx';
 import type { CanvasCtxValue } from './ctx';
@@ -20,6 +20,8 @@ import { Palette } from './Palette';
 import { Notes } from './Notes';
 import { Toolbar } from './Toolbar';
 import { RightColumn } from './RightColumn';
+import { VolumeWindow } from './VolumeWindow';
+import { destOf, modeText } from '../store/station';
 import { CalendarDock } from './CalendarDock';
 import { Modal } from '../ui/Modal';
 import { KindIcon } from './icons';
@@ -68,6 +70,9 @@ function CanvasInner() {
 
   const changes = useMemo(() => diff(s.applied, s.draft), [s.applied, s.draft]);
   const conflictList = useMemo(() => (editing ? blockers(s.draft, s.applied, s.runtime, s.packages, wallNow(s.settings.tz)) : []), [editing, s.draft, s.applied, s.runtime, s.packages, s.settings.tz]);
+
+  /** Link of a Trade Station whose volume window is open */
+  const [volId, setVolId] = useState<string | null>(null);
 
   // --- derived selection relations
   const rel = useMemo(() => {
@@ -255,8 +260,12 @@ function CanvasInner() {
       const t = targetOf(cfg, l.target); if (!t) return;
       const state: LinkData['state'] = conflictIds.has(l.id) ? 'conflict' : editing && !appliedKeys.has(`${l.source}>${l.target}`) ? 'new' : 'normal';
       const relHit = rel.edges.has(l.id);
+      const st = cfg.automations.find((a) => a.id === l.source && a.kind === 'station');
+      const mine = (selection?.kind === 'node' && selection.id === l.source) || (selection?.kind === 'edge' && selection.id === l.id);
       out.push({ id: l.id, source: l.source, sourceHandle: 'out', ...t, type: 'link', selected: selection?.kind === 'edge' && selection.id === l.id, zIndex: relHit ? 10 : 5,
-        data: { state, rel: relHit, dim: dimAll && !(connecting && l.source === connecting) } });
+        data: { state, rel: relHit, dim: dimAll && !(connecting && l.source === connecting),
+          vol: st && { text: modeText(destOf(st, l.target)), tone: !selection ? 'mid' as const : mine ? 'on' as const : 'off' as const, open: volId === l.id, name: `${st.name} to ${targetName(cfg, l.target)}`,
+            onOpen: () => { const go = useApp.getState(); if (go.tool === 'note') return; go.select({ kind: 'node', id: l.source }); setVolId(l.id); } } } });
     });
     if (editing) s.applied.links.forEach((l) => {
       if (draftKeys.has(`${l.source}>${l.target}`)) return;
@@ -265,7 +274,12 @@ function CanvasInner() {
       out.push({ id: `rm-${l.id}`, source: l.source, sourceHandle: 'out', ...t, type: 'link', selectable: false, zIndex: 4, data: { state: 'removed', rel: false, dim: dimAll } });
     });
     return out;
-  }, [cfg, s.applied, editing, rel, selection, connecting, accDrag, conflictList]);
+  }, [cfg, s.applied, editing, rel, selection, connecting, accDrag, conflictList, volId]);
+  // The window belongs to the selected station: it goes away with it
+  const volLink = volId && selection?.kind === 'node' ? cfg.links.find((l) => l.id === volId && l.source === selection.id) : undefined;
+  useEffect(() => { if (volId && !volLink) setVolId(null); }, [volId, volLink]);
+  useEffect(() => setVolId(null), [mode]);
+  const closeVol = useCallback(() => setVolId(null), []);
 
   // --- connecting (Edition only)
   const onConnectStart: OnConnectStart = useCallback((_e, p) => { if (p.nodeId && p.handleType === 'source') useApp.getState().setConnecting(p.nodeId); }, []);
@@ -415,6 +429,7 @@ function CanvasInner() {
           <ZoomVar />
           <RightColumn changes={changes} conflicts={conflictList} />
           {small ? <MobileControls mode={mode} onMode={switchMode} /> : <Toolbar mode={mode} onMode={switchMode} />}
+          {volLink && <VolumeWindow key={volLink.id} l={volLink} cfg={cfg} editing={editing} small={small} onClose={closeVol} />}
           {s.calendarOpen && <CalendarDock />}
           {small && <Toasts top={bp === 'phone' ? 66 : 24} />}
         </div>

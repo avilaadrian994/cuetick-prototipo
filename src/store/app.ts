@@ -110,6 +110,11 @@ interface State {
   addTickets: (ts: Omit<Ticket, 'id' | 'number' | 'at'>[]) => void;
   /** Closes positions (fully, or a fraction of their volume) and cancels pending orders. */
   closeTickets: (ids: string[], fraction?: number) => void;
+  /** Changes prices or expiration of a ticket at the broker. */
+  editTicket: (id: string, patch: Partial<Ticket>) => void;
+  /** Prototype only: how the broker answers the next request of a Trade Station. */
+  broker: 'ok' | 'reject' | 'silent';
+  setBroker: (b: State['broker']) => void;
   installPkg: (p: Package) => void;
   uninstallPkg: (p: Package) => void;
   resetDemo: () => void;
@@ -163,6 +168,7 @@ const initial = () => ({
   packages: seedPackages(),
   since: seedSince(),
   offline: false,
+  broker: 'ok' as State['broker'],
   tickets: seedTickets(),
   layout: clone(seedLayout),
   past: [] as Config[],
@@ -268,7 +274,11 @@ export const useApp = create<State>()(
         const v = canLink(get().draft, source, target, wallNow(get().settings.tz));
         if (!v.ok) return false;
         const id = uid('l');
-        get().edit((d) => { d.links.push({ id, source, target }); });
+        get().edit((d) => {
+          d.links.push({ id, source, target });
+          // a new link of a Trade Station starts as Mirror, also when it had another mode before being removed
+          const a = d.automations.find((x) => x.id === source); if (a?.destinations) a.destinations = a.destinations.filter((x) => x.targetKey !== target);
+        });
         set({ selection: { kind: 'edge', id } });
         return true;
       },
@@ -286,7 +296,7 @@ export const useApp = create<State>()(
         if (kind === 'bot') Object.assign(a, { executionMode: 'Dry Run', tradeManagement: 'Own trades' });
         if (kind === 'signal') Object.assign(a, { sign: '', timeout: 2 });
         if (kind === 'calendar') { const used = d.automations.filter((x) => x.kind === 'calendar').map((x, n) => (x.color ?? n) % 5); a.rules = []; a.color = [0, 1, 2, 3, 4].find((n) => !used.includes(n)) ?? used.length; }
-        if (kind === 'station') Object.assign(a, { unit: 'Lots', confirmBeforeSubmit: false, destinations: [] });
+        if (kind === 'station') Object.assign(a, { confirmBeforeSubmit: false, destinations: [] });
         get().edit((dd) => { dd.automations.push(a); });
         set((s) => ({ layout: { ...s.layout, [id]: at }, runtime: { ...s.runtime, automations: { ...s.runtime.automations, [id]: kind === 'bot' ? 'stopped' : 'disabled' } }, selection: { kind: 'node', id } }));
         return id;
@@ -422,6 +432,8 @@ export const useApp = create<State>()(
           syncEquity(c, tickets, hit.map((t) => t.accountId));
         }) };
       }),
+      editTicket: (id, patch) => set((s) => ({ tickets: s.tickets.map((t) => (t.id === id ? { ...t, ...patch } : t)) })),
+      setBroker: (broker) => set({ broker }),
       installPkg: (p) => set((s) => ({ packages: [p, ...s.packages.filter((x) => !samePkg(x, { pkg: p.name, version: p.version }))] })),
       uninstallPkg: (p) => set((s) => ({ packages: s.packages.filter((x) => x !== p) })),
       setOffline: (offline) => set({ offline }),
@@ -446,7 +458,7 @@ export const useApp = create<State>()(
         const p = (saved ?? {}) as Partial<State> & { comments?: OldThread[] };
         const { comments, ...rest } = p;
         [p.applied, p.draft].forEach((c) => {
-          c?.automations.forEach((x) => { oldBot(x); x.rules?.forEach(oldRule); });
+          c?.automations.forEach((x) => { oldBot(x); x.rules?.forEach(oldRule); delete (x as { unit?: string }).unit; });
           if (c) c.instruments ??= [...seedConfig.instruments];
           c?.accounts.forEach((x) => { x.dayPnl ??= seedConfig.accounts.find((y) => y.id === x.id)?.dayPnl; });
         });

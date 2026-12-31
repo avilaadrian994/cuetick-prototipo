@@ -47,7 +47,18 @@ export interface CalendarRule {
   actions: RuleAction[];
 }
 
-export interface Destination { targetKey: string; mode: 'Mirror' | 'Multiplier' | 'Proportional'; factor: number }
+/** How a Trade Station turns the volume of an order into the volume of the accounts of one link (R106, R107). */
+export interface Destination {
+  targetKey: string;
+  mode: 'Mirror' | 'Multiplier' | 'Proportional';
+  factor: number;
+  /** Proportional: what is compared with the reference capital */
+  base?: 'Balance' | 'Equity';
+  capital?: number;
+  /** What to do when the account does not allow the calculated volume */
+  rounding?: Rounding;
+}
+export type Rounding = 'Skip' | 'Down' | 'Nearest' | 'Up';
 
 export interface Automation {
   id: string;
@@ -70,7 +81,6 @@ export interface Automation {
   /** Calendar: its colour in Calendar preview, set once */
   color?: number;
   // station
-  unit?: 'Lots' | 'Contracts';
   confirmBeforeSubmit?: boolean;
   destinations?: Destination[];
 }
@@ -110,7 +120,7 @@ export interface Ticket {
   originName?: string;
   at: number;
   /** Only pending orders carry it */
-  pending?: { type: 'Limit' | 'Stop' | 'Stop Limit'; limit?: number; expiry: string };
+  pending?: { type: 'Limit' | 'Stop' | 'Stop Limit'; limit?: number; /** GTC, Today or 2026-12-31T17:00 */ expiry: string };
 }
 
 export type RunState = 'stopped' | 'running' | 'failed' | 'enabled' | 'disabled';

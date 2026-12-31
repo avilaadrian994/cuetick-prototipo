@@ -1,7 +1,10 @@
-import { BaseEdge } from '@xyflow/react';
+import { BaseEdge, EdgeLabelRenderer } from '@xyflow/react';
+import { SlidersHorizontal } from 'lucide-react';
 import type { EdgeProps, ConnectionLineComponentProps } from '@xyflow/react';
 
-export type LinkData = { state: 'normal' | 'new' | 'removed' | 'conflict'; rel: boolean; dim: boolean };
+export type LinkData = { state: 'normal' | 'new' | 'removed' | 'conflict'; rel: boolean; dim: boolean;
+  /** Only links of a Trade Station carry their volume mode (D30) */
+  vol?: { text: string; tone: 'on' | 'mid' | 'off'; open: boolean; name: string; onOpen: () => void } };
 
 /** Bezier handle to handle with horizontal exit/entry (Figma edge rule). */
 /** Radius of the target dot: the link stops at its edge so the dot stays on top of the line. */
@@ -11,6 +14,10 @@ export function LinkEdge({ id, sourceX, sourceY, targetX: tx, targetY, targetHan
   const targetX = tx - dotR(targetHandleId);
   const dx = Math.max(50, Math.abs(targetX - sourceX) / 2);
   const path = `M ${sourceX} ${sourceY} C ${sourceX + dx} ${sourceY}, ${targetX - dx} ${targetY}, ${targetX} ${targetY}`;
+  // The label sits on the curve, a little further along the longer the link climbs or drops, so that labels of neighbour links do not overlap
+  const t = 0.5 + Math.min(0.12, Math.abs(targetY - sourceY) / 2400), u = 1 - t;
+  const at = (a: number, b: number, c: number, d: number) => u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+  const vol = data?.vol;
   const st = data?.state ?? 'normal';
   let stroke = 'var(--c-cad5d9)';
   let dash: string | undefined;
@@ -21,6 +28,11 @@ export function LinkEdge({ id, sourceX, sourceY, targetX: tx, targetY, targetHan
   return (
     <>
       <BaseEdge id={id} path={path} style={{ stroke, strokeWidth: selected ? 2 : 1.5, strokeDasharray: dash, strokeLinecap: 'round', opacity: data?.dim ? 0.25 : st === 'removed' ? 0.55 : 1, transition: 'opacity .15s' }} />
+      {vol && <EdgeLabelRenderer>
+        <button className={`vol-tag nodrag nopan ${vol.open ? 'open' : vol.tone}`} data-vol={id} aria-label={`Volume mode of ${vol.name}: ${vol.text}`} aria-expanded={vol.open}
+          style={{ transform: `translate(-50%, -50%) translate(${at(sourceX, sourceX + dx, targetX - dx, targetX)}px, ${at(sourceY, sourceY, targetY, targetY)}px)`, opacity: data?.dim ? 0.25 : 1 }}
+          onClick={(e) => { e.stopPropagation(); vol.onOpen(); }}><SlidersHorizontal size={14} strokeWidth={1.25} />{vol.text}</button>
+      </EdgeLabelRenderer>}
     </>
   );
 }

@@ -217,7 +217,8 @@ export function diff(applied: Config, draft: Config): Change[] {
     if (!o) { ch.push({ id: `nn-${a.id}`, label: `New ${kindLabel[a.kind].toLowerCase()}`, detail: a.name, focus: a.id }); continue; }
     if (o.name !== a.name) ch.push({ id: `rn-${a.id}`, label: 'Renamed', detail: `${o.name} → ${a.name}`, focus: a.id });
     const { name: _1, ...ra } = a; const { name: _2, ...ro } = o;
-    if (JSON.stringify(ra) !== JSON.stringify(ro)) ch.push({ id: `cn-${a.id}`, label: 'Settings changed', detail: a.name, focus: a.id });
+    const vol = JSON.stringify({ ...ra, destinations: 0 }) === JSON.stringify({ ...ro, destinations: 0 });
+    if (JSON.stringify(ra) !== JSON.stringify(ro)) ch.push({ id: `cn-${a.id}`, label: vol ? 'Volume mode' : 'Settings changed', detail: a.name, focus: a.id });
   }
   for (const a of applied.automations) if (!draft.automations.some((x) => x.id === a.id)) ch.push({ id: `dn-${a.id}`, label: `${kindLabel[a.kind]} removed`, detail: a.name });
   for (const x of draft.instruments) if (!applied.instruments.includes(x)) ch.push({ id: `ni-${x}`, label: 'New instrument', detail: x });
