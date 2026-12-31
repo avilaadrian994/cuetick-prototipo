@@ -7,6 +7,7 @@ import type { Mode } from '../store/app';
 import { fitFor } from './CanvasPage';
 import { Minimap } from './Minimap';
 import { useBp } from '../shell/useBp';
+import { runThumb } from './motion';
 
 function Tool({ label, k, on, disabled, onClick, children }: { label: string; k?: string; on?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
@@ -17,20 +18,23 @@ function Tool({ label, k, on, disabled, onClick, children }: { label: string; k?
   );
 }
 
-/** Edition and Action share the same cyan for the active mode (D29). The cyan slides from one to the other. */
+/** Edition and Action share the same cyan for the active mode (D29). The cyan jumps to Action and goes back slowly to Edition. */
 export function ModeSeg({ mode, onMode, className = '' }: { mode: Mode; onMode: (m: Mode) => void; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLElement>(null);
   const [at, setAt] = useState<{ x: number; w: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current; if (!el) return;
     const measure = () => { const b = el.querySelector<HTMLElement>('button.on'); if (b) setAt((p) => (p && p.x === b.offsetLeft && p.w === b.offsetWidth ? p : { x: b.offsetLeft, w: b.offsetWidth })); };
+    const on = el.querySelector<HTMLElement>('button.on');
+    if (thumb.current && on) runThumb(el, thumb.current, mode, on.offsetLeft, on.offsetWidth);
     measure();
     const ro = new ResizeObserver(measure); ro.observe(el);
     return () => ro.disconnect();
   }, [mode]);
   return (
-    <div ref={ref} className={`seg mseg ${className}`}>
-      {at && <i className="mthumb" aria-hidden style={{ transform: `translateX(${at.x}px)`, width: at.w }} />}
+    <div ref={ref} className={`seg mseg to-${mode} ${className}`}>
+      {at && <i ref={thumb} className="mthumb" aria-hidden style={{ transform: `translateX(${at.x}px)`, width: at.w }} />}
       <button data-t="Edition" className={mode === 'edition' ? 'on' : ''} aria-pressed={mode === 'edition'} onClick={() => onMode('edition')}>Edition</button>
       <button data-t="Action" className={mode === 'action' ? 'on' : ''} aria-pressed={mode === 'action'} onClick={() => onMode('action')}>Action</button>
     </div>

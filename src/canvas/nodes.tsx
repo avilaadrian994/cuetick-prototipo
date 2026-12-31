@@ -36,7 +36,7 @@ export const AutomationNode = memo(({ data, selected }: NodeProps & { data: D })
   return (
     <div className={cls} data-state={st}>
       <span className="ntip" role="tooltip">{kindLabel[a.kind]}</span>
-      <div className="ic"><KindIcon kind={a.kind} size={32} /></div>
+      <div className="ic">{on && <i className="run" aria-hidden />}<KindIcon kind={a.kind} size={32} /></div>
       <div style={{ minWidth: 0 }}>
         <div className="n">{a.name}</div>
         {(a.kind === 'bot' || a.kind === 'signal') && <div className="p">{plat}</div>}

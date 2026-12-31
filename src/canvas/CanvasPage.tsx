@@ -17,6 +17,7 @@ import type { LinkData } from './edges';
 import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
 import { Palette } from './Palette';
+import { Wave } from './Wave';
 import { Notes } from './Notes';
 import { Toolbar } from './Toolbar';
 import { RightColumn } from './RightColumn';
@@ -424,6 +425,7 @@ function CanvasInner() {
           >
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--c-d3dadd)" />
           </ReactFlow>
+          <Wave mode={mode} />
           <Palette mobile={small} />
           <Notes />
           <ZoomVar />
