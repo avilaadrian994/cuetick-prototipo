@@ -316,10 +316,15 @@ select.input:disabled { cursor: default; }
 :root[data-theme="dark"] { --amber-soft: var(--c-fdf7ec); }
 
 /* Dashboard figures: the amount and its currency stay on one line in narrow cards */
-.kpi { container: kpi / inline-size; position: relative; min-height: 116px; padding: 18px 18px 16px; } .kpi-v { margin: 8px 0 6px; font-size: 24px; line-height: 30px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
-@container kpi (max-width: 180px) { .kpi-v { font-size: 19px; } }
-.bp-phone .kpi .tip { position: static; } .bp-phone .kpi .tip-box { left: 8px; right: 8px; top: 44px; width: auto; max-width: none; z-index: 5; } .bp-phone .tip-right .tip-box { max-width: 210px; } .bp-phone .kpi .tip-right .tip-box { max-width: none; }
-@container kpi (max-width: 150px) { .kpi-v { font-size: 16px; } }
+.kpi { container: kpi / inline-size; position: relative; padding: 14px 16px; } .kpi:has(.tip:is(:hover, :focus)) { z-index: 5; } .kpi-v { margin-top: 4px; font-size: 24px; line-height: 30px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
+/* The change sits in the top right corner and the information icon next to the name, so there is no line under the value. */
+.kpi-h { display: flex; align-items: center; gap: 5px; height: 18px; white-space: nowrap; } .kpi-l { font-size: 13px; color: var(--text2); } .kpi-l i { font-style: normal; } .kpi-s { margin-left: auto; font-size: 11.5px; } .kpi-s:not(.pos, .neg) { color: var(--muted); }
+.kpi .tip { position: static; opacity: .75; } .kpi .tip:is(:hover, :focus) { opacity: 1; } .kpi .tip-box { left: 0; right: 0; top: 38px; width: auto; max-width: none; white-space: normal; }
+@container kpi (max-width: 180px) { .kpi-v { font-size: 19px; } .kpi-h { gap: 4px; } .kpi-l { font-size: 12px; } .kpi-s { font-size: 11px; } }
+@media (max-width: 1500px) { .bp-desk .kpi { padding-inline: 12px; } }
+.bp-phone .kpi { padding: 12px; } .bp-phone .tip-right .tip-box { max-width: 210px; }
+@container kpi (max-width: 148px) { .kpi-l i { display: none; } }
+@container kpi (max-width: 142px) { .kpi-v { font-size: 17px; } }
 .pnl-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, 1.1fr); gap: 5px; margin-top: 16px; font-size: 11px; white-space: nowrap; }
 @media (max-width: 1500px) { .pnl-grid { gap: 3px; } .pnl-grid .fig + .fig { font-size: 9px !important; letter-spacing: -0.04em !important; } .pnl-grid > button { padding-left: 3px !important; padding-right: 2px !important; } }
 /* on the phone the days only carry their color: a tap filters the trades of that day */

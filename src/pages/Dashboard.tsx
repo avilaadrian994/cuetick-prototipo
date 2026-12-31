@@ -251,10 +251,10 @@ export default function Dashboard() {
               <div className="kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16, marginBottom: 16 }}>
                 <Kpi l="Balance" v={n2(bal)} u={cur} />
                 <Kpi l="Equity" v={n2(eq)} u={cur} s={pctS((openPnl / bal) * 100)} tone={pnlTone} />
-                <Kpi l="Open PnL" v={signed(openPnl)} u={cur} s={open.length ? `${open.length} open position${open.length === 1 ? '' : 's'}` : 'No open positions'} vt={pnlTone} />
-                <Kpi l="Win Rate" v={(closed.length ? (wins.length / closed.length) * 100 : 0).toFixed(1)} u="%" s={`${wins.length} of ${closed.length} closed trades`} tip={<><b>How it is calculated</b>Winning trades divided by all closed trades.</>} tipRight />
-                <Kpi l="Profit Factor" v={gl > 0 ? (gp / gl).toFixed(2) : '-'} tip={<><b>How it is calculated</b>Gross profit divided by gross loss of closed trades.</>} tipRight />
-                <Kpi l="Max Drawdown" v={`−${n2(mdd)}`} u={cur} s={`−${mddPct.toFixed(2)} %`} vt="neg" tone="neg" tip={<><b>How it is calculated</b>Largest fall of the balance from a previous peak, in money and as a % of that peak.</>} tipRight />
+                <Kpi l="Open PnL" v={signed(openPnl)} u={cur} s={`${open.length} open`} vt={pnlTone} />
+                <Kpi l="Win Rate" v={(closed.length ? (wins.length / closed.length) * 100 : 0).toFixed(1)} u="%" tip={<><b>How it is calculated</b>Winning trades divided by all closed trades: {wins.length} of {closed.length}.</>} />
+                <Kpi l="Profit Factor" v={gl > 0 ? (gp / gl).toFixed(2) : '-'} tip={<><b>How it is calculated</b>Gross profit divided by gross loss of closed trades.</>} />
+                <Kpi l={<><i>Max </i>Drawdown</>} v={`−${n2(mdd)}`} u={cur} s={`−${mddPct.toFixed(2)} %`} vt="neg" tone="neg" tip={<><b>How it is calculated</b>Max drawdown: largest fall of the balance from a previous peak, in money and as a % of that peak.</>} />
               </div>
               <div className="dash-2" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.45fr) minmax(0, 1fr)', gap: 16, marginBottom: 16 }}>
                 <div className="card" style={{ padding: '22px 20px 12px' }}>
@@ -478,12 +478,12 @@ function OriginFilter({ v, set }: { v: OriginF; set: (x: OriginF) => void }) {
   );
 }
 
-function Kpi({ l, v, u, s, tone, vt, tip, tipRight }: { l: string; v: string; u?: string; s?: string; tone?: 'pos' | 'neg'; vt?: 'pos' | 'neg'; tip?: React.ReactNode; tipRight?: boolean }) {
+/** `<i>` in the name: the part that is left out on a very narrow card. */
+function Kpi({ l, v, u, s, tone, vt, tip }: { l: React.ReactNode; v: string; u?: string; s?: string; tone?: 'pos' | 'neg'; vt?: 'pos' | 'neg'; tip?: React.ReactNode }) {
   return (
     <div className="card kpi">
-      <div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontSize: 13, color: 'var(--text2)' }}>{l}</span>{tip && <Tip align={tipRight ? 'right' : 'left'}>{tip}</Tip>}</div>
+      <div className="kpi-h"><span className="kpi-l">{l}</span>{tip && <Tip size={12}>{tip}</Tip>}{s && <span className={`kpi-s ${tone ?? ''}`}>{s}</span>}</div>
       <div className={`kpi-v ${vt ?? ''}`}>{v} {u && <span style={{ fontSize: 12, color: 'var(--text2)' }}>{u}</span>}</div>
-      {s && <div className={tone} style={{ fontSize: 11.5, color: tone ? undefined : 'var(--muted)' }}>{s}</div>}
     </div>
   );
 }
