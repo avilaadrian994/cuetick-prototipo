@@ -3,6 +3,7 @@ import { useNodes, useReactFlow, useViewport } from '@xyflow/react';
 import { Check, ChevronDown, ChevronUp, CircleCheck, Pencil, StickyNote, Trash2, X } from 'lucide-react';
 import { useApp } from '../store/app';
 import type { Note } from '../store/app';
+import { useBp } from '../shell/useBp';
 
 const ago = (t: number) => {
   const m = Math.round((Date.now() - t) / 60000);
@@ -19,6 +20,8 @@ const inFilter = (n: Note, f: 'open' | 'resolved' | 'all') => f === 'all' || (f 
 export function Notes() {
   const s = useApp();
   const vp = useViewport();
+  const bp = useBp();
+  const sheet = bp === 'phone' || bp === 'land'; // there the note opens in the bottom sheet, see NoteSheet
   const nodes = useNodes();
   const toScreen = (c: At) => {
     const o = c.nodeId ? nodes.find((x) => x.id === c.nodeId)?.position ?? s.layout[c.nodeId] : undefined;
@@ -38,14 +41,24 @@ export function Notes() {
       {s.noteDraft && (
         <>
           <span className="note-pin on" style={toScreen(s.noteDraft)}><Dot /></span>
-          <Card at={toScreen(s.noteDraft)}>
-            <Editor title="New note" onSave={(text) => s.addNote({ ...s.noteDraft!, text })} onCancel={() => s.setNoteDraft(null)} />
-          </Card>
+          {!sheet && <Card at={toScreen(s.noteDraft)}><DraftEditor /></Card>}
         </>
       )}
-      {open && <Card key={open.id} at={toScreen(open)}><NoteView n={open} /></Card>}
+      {open && !sheet && <Card key={open.id} at={toScreen(open)}><NoteView n={open} /></Card>}
     </div>
   );
+}
+
+function DraftEditor() {
+  const s = useApp();
+  return <Editor title="New note" onSave={(text) => s.addNote({ ...s.noteDraft!, text })} onCancel={() => s.setNoteDraft(null)} />;
+}
+
+/** Phone: the open note, or the new one, takes the place of the list in the bottom sheet (side panel in landscape). */
+export function NoteSheet() {
+  const s = useApp();
+  const open = s.notes.find((n) => n.id === s.openNote);
+  return <div className="overview note-sheet">{s.noteDraft ? <DraftEditor /> : open && <NoteView key={open.id} n={open} />}</div>;
 }
 
 const Dot = () => <span className="d"><StickyNote size={15} strokeWidth={1.5} /></span>;
@@ -120,9 +133,11 @@ function useFocusNote() {
     const o = n.nodeId ? rf.getInternalNode(n.nodeId)?.internals.positionAbsolute ?? s.layout[n.nodeId] : undefined;
     const x = (o?.x ?? 0) + n.x, y = (o?.y ?? 0) + n.y;
     const zoom = Math.max(rf.getZoom(), 0.9);
-    const desk = window.innerWidth > 1194;
-    // Desktop: the panel is on the right and the note opens to the right of the pin. Tablet: the panel is at the bottom.
-    rf.setCenter(x + (desk ? 230 / zoom : 150 / zoom), y + (desk ? 0 : window.innerHeight * 0.2 / zoom), { zoom, duration: 450 });
+    const w = window.innerWidth, h = window.innerHeight;
+    const land = h <= 500 && w <= 950, phone = !land && w <= 600;
+    const desk = w > 1194;
+    // Desktop: the panel is on the right and the note opens to the right of the pin. Tablet and phone: the panel is at the bottom.
+    rf.setCenter(x + (desk ? 230 : phone ? 0 : 150) / zoom, y + (desk || land ? 0 : phone ? h * 0.12 : h * 0.2) / zoom, { zoom, duration: 450 });
     s.setOpenNote(n.id);
   };
 }

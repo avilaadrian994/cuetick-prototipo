@@ -8,7 +8,7 @@ import { useApp } from '../store/app';
 import type { Change, Conflict } from '../store/logic';
 import { Inspector } from './Inspector';
 import { Toasts } from '../ui/Toasts';
-import { NotesPanel } from './Notes';
+import { NoteSheet, NotesPanel } from './Notes';
 
 export function RightColumn({ changes, conflicts }: { changes: Change[]; conflicts: Conflict[] }) {
   const s = useApp();
@@ -17,6 +17,7 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
   const showPill = s.mode === 'edition' && (changes.length > 0 || !!s.applyError);
   const ref = useRef<HTMLDivElement>(null);
   const bp = useBp();
+  const noteSheet = (bp === 'phone' || bp === 'land') && (!!s.noteDraft || !!s.openNote);
   const floatPill = bp === 'desk' || bp === 'tab';
   // Desktop and tablet: the unapplied-changes bar and the toasts below it float centred in the free space between the elements palette
   // (left) and the right-hand card (Overview, Inspector, search or comments). On tablet that card sits at the bottom,
@@ -62,7 +63,7 @@ export function RightColumn({ changes, conflicts }: { changes: Change[]; conflic
     )}
     <div className="right-col" ref={ref}>
       {showPill && !floatPill && <UnappliedPill changes={changes} conflicts={conflicts} />}
-      {!s.dzOpen && (s.tool === 'note' ? <NotesPanel /> : s.canvasSearch ? <CanvasSearch /> : s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
+      {!s.dzOpen && (noteSheet ? <NoteSheet /> : s.tool === 'note' ? <NotesPanel /> : s.canvasSearch ? <CanvasSearch /> : s.selection ? <Inspector collapsed={insC} onToggle={() => setInsC(!insC)} /> : <Overview collapsed={ovC} onToggle={() => setOvC(!ovC)} />)}
     </div>
     </>
   );
