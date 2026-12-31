@@ -41,13 +41,16 @@ export interface Automation {
   name: string;
   platform?: Platform; // bots declare it; signals deduce it
   // bot
+  /** Installed package and version. A new bot has none, so its platform is Unknown (R77). */
+  pkg?: string;
   version?: string;
   executionMode?: 'Dry Run' | 'Live';
   tradeManagement?: 'Own trades' | 'All trades';
-  params?: { lotSize: number; maxOpen: number };
+  params?: Record<string, number | string | boolean>;
   // signal
   sign?: string;
-  timeout?: number;
+  /** Text only while what was typed is not a number */
+  timeout?: number | string;
   // calendar
   rules?: CalendarRule[];
   // station
@@ -98,6 +101,10 @@ export interface Runtime {
   accounts: Record<string, AccountStatus>;
   automations: Record<string, RunState>;
 }
+
+export interface Param { key: string; label: string; type: 'number' | 'int' | 'enum' | 'bool'; def: number | string | boolean; min?: number; max?: number; step?: number; options?: string[] }
+/** A bot version installed on the server. Its schema builds the Parameters form. */
+export interface Package { name: string; version: string; platform: Platform; runtime: string; at: number; params: Param[]; /** Why its form cannot be built */ unsupported?: string }
 
 /** Something that stopped working on its own (R55). What the user turns off never becomes an issue. */
 export type IssueReason = 'stop' | 'permission' | 'reconnecting' | 'credentials';

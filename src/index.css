@@ -85,7 +85,7 @@ a { color: var(--cyan-d); }
 .kv > span:last-child { color: var(--text); font-weight: 500; text-align: right; }
 .switch { width: 34px; height: 20px; border-radius: 99px; background: var(--c-cbd3d6); border: 0; position: relative; flex: none; transition: background .15s; }
 .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--c-ffffff); transition: left .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
-.switch.on { background: var(--green); } .switch.on::after { left: 16px; }
+.switch.on { background: var(--text); } .switch.on::after { left: 16px; } .switch:disabled { opacity: .5; cursor: default; }
 
 /* modal */
 .scrim { position: fixed; inset: 0; background: rgba(55,73,79,.18); backdrop-filter: blur(2px); z-index: 100; display: grid; place-items: center; }

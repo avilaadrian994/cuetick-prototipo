@@ -75,28 +75,29 @@ function UnappliedPill({ changes, conflicts }: { changes: Change[]; conflicts: C
   const [open, setOpen] = useState(false);
   const err = s.applyError;
   const expanded = open || !!err;
+  const stop = conflicts.length > 0;
   return (
     <div className={`upill${expanded ? '' : ' collapsed'}${err ? ' error' : ''}`}>
       <div className="top">
         <button className="cnt" onClick={() => setOpen(!open)}>
-          <span className={`dot ${err ? 'red' : 'amber'}`} />
+          <span className={`dot ${err || stop ? 'red' : 'amber'}`} />
           {err ? `Apply failed · ${err.length} conflict${err.length === 1 ? '' : 's'}` : `${changes.length} unapplied change${changes.length === 1 ? '' : 's'}`}
           {expanded ? <ChevronUp size={15} strokeWidth={1} /> : <ChevronDown size={15} strokeWidth={1} />}
         </button>
         <div style={{ flex: 1 }} />
         <button className="discard" onClick={s.discard} disabled={s.applying}>Discard</button>
-        <button className="btn dark" onClick={s.apply} disabled={s.applying}>{s.applying ? <><Loader2 size={14} className="spin" />Applying</> : err ? 'Apply again' : 'Apply'}</button>
+        <button className="btn dark" onClick={s.apply} disabled={s.applying || stop} title={stop ? conflicts[0].text : undefined}>{s.applying ? <><Loader2 size={14} className="spin" />Applying</> : err ? 'Apply again' : 'Apply'}</button>
       </div>
       {expanded && (
         <div className="list">
-          {err && (
+          {(err || stop) && (
             <div style={{ marginBottom: 6 }}>
               {conflicts.map((c) => (
                 <button key={c.id} className="ch" onClick={() => c.nodes[0] && s.select({ kind: 'node', id: c.nodes[0] })}>
                   <span className="dot red" /><span style={{ color: 'var(--red-d)', fontWeight: 500 }}>{c.text}</span>
                 </button>
               ))}
-              <div className="help" style={{ padding: '2px 6px 8px' }}>Nothing was applied. Fix the conflicts and apply again; the live configuration keeps running.</div>
+              <div className="help" style={{ padding: '2px 6px 8px' }}>{err ? 'Nothing was applied. Fix the conflicts and apply again; the live configuration keeps running.' : 'Fix this before you apply. The live configuration keeps running.'}</div>
               <div className="divider" style={{ margin: '4px 0 6px' }} />
             </div>
           )}

@@ -51,14 +51,14 @@ export function Login() {
       <h1>Sign in to Cuetick</h1>
       {locked ? (
         <>
-          <div className="attn" style={{ margin: '16px 0', background: 'var(--amber-bg)' }}><Clock size={16} color="var(--amber)" style={{ marginTop: 2 }} /><div><div className="t">Too many tries</div><div className="help" style={{ color: 'var(--text2)' }}>For your accounts' safety, sign-in is paused. Try again in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} or reset your password.</div></div></div>
+          <div className="alert" style={{ margin: '16px 0', background: 'var(--amber-bg)' }}><Clock size={16} color="var(--amber)" style={{ marginTop: 2 }} /><div><div className="t">Too many tries</div><div className="help" style={{ color: 'var(--text2)' }}>For your accounts' safety, sign-in is paused. Try again in {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')} or reset your password.</div></div></div>
           <button className="btn dark block" disabled>Sign in</button>
           <p style={{ textAlign: 'center', fontSize: 12.5, marginTop: 14 }}><Link to="/forgot" className="lnk">Reset password</Link></p>
           <p style={{ textAlign: 'center' }}><button className="lnk" style={{ fontSize: 11.5, color: 'var(--muted)' }} onClick={() => useApp.setState((st) => ({ auth: { ...st.auth, lockUntil: 0, failed: 0 } }))}>Prototype: skip the wait</button></p>
         </>
       ) : (
         <form onSubmit={submit} style={{ marginTop: 18 }}>
-          {err && <div className="attn" style={{ background: 'var(--red-bg)', margin: '0 0 16px' }}><CircleAlert size={16} color="var(--red)" style={{ marginTop: 2 }} /><div className="t" style={{ fontSize: 12.5, fontWeight: 400 }}>{err}</div></div>}
+          {err && <div className="alert" style={{ background: 'var(--red-bg)', margin: '0 0 16px' }}><CircleAlert size={16} color="var(--red)" style={{ marginTop: 2 }} /><div className="t" style={{ fontSize: 12.5, fontWeight: 400 }}>{err}</div></div>}
           <div className="field"><label>Email</label><input className={`input${err ? ' error' : ''}`} value={email} onChange={(e) => setEmail(e.target.value)} type="email" /></div>
           <div className="field">
             <div className="row" style={{ justifyContent: 'space-between' }}><label>Password</label><Link to="/forgot" className="lnk">Forgot password?</Link></div>

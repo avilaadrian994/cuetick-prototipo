@@ -1,4 +1,4 @@
-import type { Config, Issue, Runtime, Ticket, XY } from './types';
+import type { Config, Issue, Package, Param, Runtime, Ticket, XY } from './types';
 
 export const seedConfig: Config = {
   groups: [
@@ -21,9 +21,9 @@ export const seedConfig: Config = {
       { id: 'r-cpi', name: 'CPI', enabled: true, timing: 'event', start: '14:20', end: '14:50', days: ['Wed'], actions: ['Flatten', 'Block · New orders'] },
       { id: 'r-fomc', name: 'FOMC', enabled: false, timing: 'range', start: '19:45', end: '20:30', days: ['Wed'], actions: ['Block · All trades'] },
     ] },
-    { id: 'bot-xau', kind: 'bot', name: 'XAU Replicator', platform: 'MT5', version: '1.4.0', executionMode: 'Live', tradeManagement: 'Own trades', params: { lotSize: 0.5, maxOpen: 3 } },
+    { id: 'bot-xau', kind: 'bot', name: 'XAU Replicator', platform: 'MT5', pkg: 'XAU Replicator', version: '1.4.0', executionMode: 'Live', tradeManagement: 'Own trades', params: { lotSize: 0.5, maxOpen: 3 } },
     { id: 'ts-ny', kind: 'station', name: 'Buy at NY open', unit: 'Lots', confirmBeforeSubmit: false, destinations: [] },
-    { id: 'bot-swing', kind: 'bot', name: 'Swing Bot', platform: 'MT5', version: '2.1.0', executionMode: 'Dry Run', tradeManagement: 'Own trades', params: { lotSize: 0.2, maxOpen: 5 } },
+    { id: 'bot-swing', kind: 'bot', name: 'Swing Bot', platform: 'MT5', pkg: 'XAU Replicator', version: '1.3.2', executionMode: 'Dry Run', tradeManagement: 'Own trades', params: { lotSize: 0.2, maxOpen: 5 } },
     { id: 'sig-tv', kind: 'signal', name: 'TradingView alerts', sign: '', timeout: 2 },
   ],
   links: [
@@ -66,11 +66,27 @@ export const seedLayout: Record<string, XY> = {
   'oanda-01': { x: 540, y: 790 },
 };
 
-export const botPackages: Record<string, string[]> = {
-  'XAU Replicator': ['1.3.2', '1.4.0', '1.5.0'],
-  'Swing Bot': ['2.0.0', '2.1.0'],
-  'Mean Reversion': ['0.9.0'],
-};
+const lot: Param = { key: 'lotSize', label: 'Lot size', type: 'number', def: 0.1, min: 0.01, step: 2 };
+const maxOpen: Param = { key: 'maxOpen', label: 'Max open trades', type: 'int', def: 3, min: 1, max: 10 };
+const more: Param[] = [
+  { key: 'symbols', label: 'Symbols', type: 'enum', def: 'XAU/USD, XAG/USD', options: ['XAU/USD, XAG/USD', 'XAU/USD', 'XAG/USD'] },
+  { key: 'session', label: 'Session', type: 'enum', def: 'London + New York', options: ['London + New York', 'London', 'New York', 'All day'] },
+  { key: 'trailing', label: 'Use trailing stop', type: 'bool', def: false },
+];
+const pk = (name: string, version: string, at: number, params: Param[], unsupported?: string): Package => ({ name, version, platform: 'MT5', runtime: 'Python 3.12', at, params, unsupported });
+export const seedPackages = (): Package[] => [
+  pk('XAU Replicator', '1.4.0', Date.UTC(2026, 10, 12, 12), [lot, maxOpen, ...more]),
+  pk('XAU Replicator', '1.3.2', Date.UTC(2026, 9, 28, 12), [lot, maxOpen]),
+  pk('Gold Breakout', '1.0.0', Date.UTC(2026, 9, 20, 12), [lot, { key: 'range', label: 'Range (min)', type: 'int', def: 30, min: 5, max: 240 }, more[1]]),
+  pk('Mean Reversion', '0.9.0', Date.UTC(2026, 9, 6, 12), [], 'field risk_profile · type "tuple" is not supported.'),
+];
+/** Sample project folders for Install. The second one fails the first time, as if its file were fixed before trying again. */
+export const folders: { path: string; pkg: Omit<Package, 'at'>; error?: string }[] = [
+  { path: 'C:\\bots\\xau-replicator-1.5.0', pkg: pk('XAU Replicator', '1.5.0', 0, [lot, maxOpen, ...more]) },
+  { path: 'C:\\bots\\gold-breakout-1.1.0', pkg: pk('Gold Breakout', '1.1.0', 0, [lot, maxOpen]), error: 'File parameters.schema.json · field max_open_trades · "minimum" must be a number, found "1".' },
+];
+/** When each bot last started or stopped. */
+export const seedSince = (): Record<string, number> => ({ 'bot-xau': new Date().setHours(8, 55, 0, 0), 'bot-swing': new Date().setHours(9, 10, 0, 0) });
 
 /** Simulated market: Bid, Ask and the value of one price unit for one lot. */
 export const market: Record<string, { bid: number; ask: number; size: number; digits: number }> = {

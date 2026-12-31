@@ -4,7 +4,7 @@ import { useApp } from '../store/app';
 import { accountsOf, floating, kindLabel, reachedAccounts, signedMoney, uid } from '../store/logic';
 import { market } from '../data/seed';
 import type { Automation, Config, Ticket } from '../data/types';
-import { Sec } from './Inspector';
+import { Sec } from './parts';
 import { Modal } from '../ui/Modal';
 
 const num = (v: string) => Number(v.replace(/,/g, '')) || undefined;

@@ -1,4 +1,4 @@
-import type { AccountStatus, Config, Platform, Automation, Link, Issue, Runtime, RunState, Ticket, Want } from '../data/types';
+import type { AccountStatus, Config, Platform, Automation, Link, Issue, Package, Runtime, RunState, Ticket, Want } from '../data/types';
 import { market } from '../data/seed';
 
 export const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 7)}`;
@@ -107,7 +107,48 @@ export function canLink(c: Config, source: string, target: string): Validity {
   return { ok: true };
 }
 
-export interface Conflict { id: string; text: string; nodes: string[] }
+/** `field`: something typed in a panel. The node itself is fine, so it is not marked on the canvas. */
+export interface Conflict { id: string; text: string; nodes: string[]; field?: boolean }
+
+export const platLabel = (p: string) => (p === 'MT5' ? 'MetaTrader 5' : p);
+export const samePkg = (p: Package, a: { pkg?: string; version?: string }) => p.name === a.pkg && p.version === a.version;
+export const findPkg = (ps: Package[], a: Automation) => ps.find((p) => samePkg(p, a));
+
+/** Errors of the fields of a Bot or a Signal, by field. */
+export function autoErrors(a: Automation, packages: Package[]): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (a.kind === 'signal') {
+    if (a.sign && !/^\d{6}$/.test(a.sign)) e.sign = 'The sign must have exactly 6 digits.';
+    const t = a.timeout ?? 2;
+    if (typeof t !== 'number' || t < 0 || t > 15) e.timeout = 'Choose a value from 0 to 15 seconds.';
+  }
+  if (a.kind === 'bot' && a.pkg) {
+    const pkg = findPkg(packages, a);
+    if (!pkg) e.version = 'This version is not installed. Choose another one.';
+    pkg?.params.forEach((p) => {
+      if (p.type !== 'number' && p.type !== 'int') return;
+      const v = a.params?.[p.key] ?? p.def;
+      if (typeof v !== 'number') e[p.key] = 'Enter a number.';
+      else if (p.type === 'int' && !Number.isInteger(v)) e[p.key] = 'Use a whole number.';
+      else if (p.min !== undefined && v < p.min) e[p.key] = `Must be ${p.min} or more.`;
+      else if (p.max !== undefined && v > p.max) e[p.key] = `Must be ${p.max} or less.`;
+    });
+  }
+  return e;
+}
+
+/** Everything that keeps Apply disabled: conflicts, fields with errors and a new version for a bot that is running (R80). */
+export function blockers(draft: Config, applied: Config, rt: Runtime, packages: Package[]): Conflict[] {
+  const out = conflicts(draft);
+  [...draft.groups, ...draft.accounts, ...draft.automations].forEach((x) => { if (!x.name.trim()) out.push({ id: `nm-${x.id}`, text: 'A name is missing', nodes: [x.id], field: true }); });
+  draft.automations.forEach((a) => {
+    const label = (k: string) => (k === 'sign' ? 'Sign' : k === 'timeout' ? 'Response timeout' : k === 'version' ? 'Bot Package' : findPkg(packages, a)?.params.find((p) => p.key === k)?.label ?? k);
+    Object.keys(autoErrors(a, packages)).forEach((k) => out.push({ id: `f-${a.id}-${k}`, text: `${a.name}: check ${label(k)}`, nodes: [a.id], field: true }));
+    const o = applied.automations.find((x) => x.id === a.id);
+    if (a.kind === 'bot' && o && rt.automations[a.id] === 'running' && (o.pkg !== a.pkg || o.version !== a.version)) out.push({ id: `v-${a.id}`, text: `Stop ${o.name} in Action to change its version`, nodes: [a.id], field: true });
+  });
+  return out;
+}
 
 export function conflicts(c: Config): Conflict[] {
   const out: Conflict[] = [];
@@ -121,7 +162,7 @@ export function conflicts(c: Config): Conflict[] {
     if (a.kind === 'bot') {
       c.links.filter((l) => l.source === a.id).forEach((l) => {
         const tp = targetPlatform(c, l.target);
-        if (tp !== 'Unknown' && tp !== a.platform) out.push({ id: `bp-${l.id}`, text: `${a.name} is ${a.platform}, ${targetName(c, l.target)} is ${tp}`, nodes: [a.id], });
+        if (a.platform && tp !== 'Unknown' && tp !== a.platform) out.push({ id: `bp-${l.id}`, text: `${a.name} is ${a.platform}, ${targetName(c, l.target)} is ${tp}`, nodes: [a.id], });
       });
     }
   });

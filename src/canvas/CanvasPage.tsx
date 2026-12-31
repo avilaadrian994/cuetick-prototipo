@@ -5,7 +5,7 @@ import '@xyflow/react/dist/style.css';
 import './canvas.css';
 import { CalendarDays } from 'lucide-react';
 import { useApp } from '../store/app';
-import { autoState, canLink, conflicts, diff, splitKey, groupPlatform } from '../store/logic';
+import { autoState, canLink, blockers, diff, splitKey, groupPlatform } from '../store/logic';
 import type { Validity } from '../store/logic';
 import { CanvasCtx } from './ctx';
 import type { CanvasCtxValue } from './ctx';
@@ -65,7 +65,7 @@ function CanvasInner() {
   const [modePrompt, setModePrompt] = useState(false);
 
   const changes = useMemo(() => diff(s.applied, s.draft), [s.applied, s.draft]);
-  const conflictList = useMemo(() => (editing ? conflicts(s.draft) : []), [editing, s.draft]);
+  const conflictList = useMemo(() => (editing ? blockers(s.draft, s.applied, s.runtime, s.packages) : []), [editing, s.draft, s.applied, s.runtime, s.packages]);
 
   // --- derived selection relations
   const rel = useMemo(() => {
@@ -106,7 +106,7 @@ function CanvasInner() {
     changes.forEach((c) => c.focus && !c.id.startsWith('nl-') && p.add(c.focus));
     return p;
   }, [changes, editing]);
-  const conflictNodes = useMemo(() => new Set(conflictList.flatMap((c) => c.nodes)), [conflictList]);
+  const conflictNodes = useMemo(() => new Set(conflictList.filter((c) => !c.field).flatMap((c) => c.nodes)), [conflictList]);
 
   // --- account drag between groups (4205)
   const dragRef = useRef<{ accId: string; sx: number; sy: number; active: boolean } | null>(null);
@@ -438,7 +438,7 @@ function CanvasInner() {
           <p className="sub">Action shows the applied configuration. Your draft stays here and comes back when you return to Edition.</p>
           <div className="actions">
             <button className="btn" onClick={() => setModePrompt(false)}>Stay in Edition</button>
-            <button className="btn" onClick={async () => { setModePrompt(false); await s.apply(); if (!useApp.getState().applyError) s.setMode('action'); }}>Apply and switch</button>
+            <button className="btn" disabled={conflictList.length > 0} title={conflictList[0]?.text} onClick={async () => { setModePrompt(false); await s.apply(); if (!useApp.getState().applyError) s.setMode('action'); }}>Apply and switch</button>
             <button className="btn dark" onClick={() => { setModePrompt(false); s.setMode('action'); }}>Switch to Action</button>
           </div>
         </Modal>

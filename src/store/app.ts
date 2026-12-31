@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Config, Issue, Runtime, XY, Automation, Account, AccountStatus, RunState, Ticket, Want } from '../data/types';
-import { sampleIssues, seedConfig, seedIssues, seedLayout, seedRuntime, seedTickets } from '../data/seed';
-import { clone, conflicts, uid, canLink, diff, floating, isAlready } from './logic';
+import type { Config, Issue, Package, Runtime, XY, Automation, Account, AccountStatus, RunState, Ticket, Want } from '../data/types';
+import { sampleIssues, seedConfig, seedIssues, seedLayout, seedPackages, seedSince, seedRuntime, seedTickets } from '../data/seed';
+import { blockers, clone, samePkg, uid, canLink, diff, floating, isAlready } from './logic';
 
 export type Mode = 'edition' | 'action';
 /** Personal note on the canvas (R51): no author, thread or replies. Attached to a node, x and y are relative to it. */
@@ -18,6 +18,10 @@ interface State {
   draft: Config;
   runtime: Runtime;
   issues: Issue[];
+  /** Bot versions installed on the server, outside the draft */
+  packages: Package[];
+  /** When each bot last started or stopped */
+  since: Record<string, number>;
   /** Prototype only: pretend the connection dropped, to see what the Danger Zone does */
   offline: boolean;
   tickets: Ticket[];
@@ -105,6 +109,8 @@ interface State {
   addTickets: (ts: Omit<Ticket, 'id' | 'number' | 'at'>[]) => void;
   /** Closes positions (fully, or a fraction of their volume) and cancels pending orders. */
   closeTickets: (ids: string[], fraction?: number) => void;
+  installPkg: (p: Package) => void;
+  uninstallPkg: (p: Package) => void;
   resetDemo: () => void;
   setOffline: (v: boolean) => void;
   simulateIssues: () => void;
@@ -142,11 +148,16 @@ const fromComments = (cs: OldThread[]): Note[] => [...seedNotes(), ...cs.filter(
   id: c.id, x: c.x, y: c.y, nodeId: c.nodeId, text: c.msgs.map((m) => m.text).join('\n'), at: c.msgs[0].at, resolvedAt: c.resolved ? c.resolvedAt ?? Date.now() : undefined,
 }))];
 
+/** Saved bots from before packages existed. */
+const oldBot = (a: Automation) => { if (a.kind === 'bot' && !a.pkg && a.platform) Object.assign(a, { pkg: 'XAU Replicator', version: a.id === 'bot-swing' ? '1.3.2' : '1.4.0' }); };
+
 const initial = () => ({
   applied: clone(seedConfig),
   draft: clone(seedConfig),
   runtime: clone(seedRuntime),
   issues: seedIssues(),
+  packages: seedPackages(),
+  since: seedSince(),
   offline: false,
   tickets: seedTickets(),
   layout: clone(seedLayout),
@@ -268,7 +279,7 @@ export const useApp = create<State>()(
         while (d.automations.some((a) => a.kind === kind && a.name === name)) name = `${base} ${i++}`;
         const id = uid(kind);
         const a: Automation = { id, kind, name };
-        if (kind === 'bot') Object.assign(a, { platform: 'MT5', version: '1.5.0', executionMode: 'Dry Run', tradeManagement: 'Own trades', params: { lotSize: 0.1, maxOpen: 1 } });
+        if (kind === 'bot') Object.assign(a, { executionMode: 'Dry Run', tradeManagement: 'Own trades' });
         if (kind === 'signal') Object.assign(a, { sign: '', timeout: 2 });
         if (kind === 'calendar') a.rules = [];
         if (kind === 'station') Object.assign(a, { unit: 'Lots', confirmBeforeSubmit: false, destinations: [] });
@@ -338,7 +349,7 @@ export const useApp = create<State>()(
         get().toast({ tone: 'info', title: 'Changes discarded', detail: 'The canvas shows the applied configuration.' });
       },
       apply: async () => {
-        const errs = conflicts(get().draft);
+        const errs = blockers(get().draft, get().applied, get().runtime, get().packages);
         if (errs.length) {
           set({ applyError: errs.map((e) => e.text) });
           return;
@@ -356,7 +367,7 @@ export const useApp = create<State>()(
             else if (w === 'disconnected') runtime.accounts[id] = 'disconnected';
           }
           connect = next.accounts.filter((a) => want[a.id] === 'connected' || !s.applied.accounts.some((x) => x.id === a.id)).map((a) => a.id);
-          return { applied: next, draft: clone(next), runtime, issues: s.issues.filter((x) => !(x.id in want)), applying: false, applyError: null, past: [], future: [] };
+          return { applied: next, draft: clone(next), runtime, issues: s.issues.filter((x) => !(x.id in want)), since: { ...s.since, ...Object.fromEntries(Object.entries(want).filter(([, w]) => w === 'running' || w === 'stopped').map(([id]) => [id, Date.now()])) }, applying: false, applyError: null, past: [], future: [] };
         });
         // new accounts connect on their own (R98)
         connect.forEach((id) => get().connectAccount(id));
@@ -386,7 +397,7 @@ export const useApp = create<State>()(
           if (get().runtime.accounts[id] === 'connecting') set((s) => ({ runtime: { ...s.runtime, accounts: { ...s.runtime.accounts, [id]: 'connected' } } }));
         }, 1600);
       },
-      setAutoState: (id, st) => set((s) => ({ ...dropWants(s, [id]), issues: s.issues.filter((x) => x.id !== id), runtime: { ...s.runtime, automations: { ...s.runtime.automations, [id]: st } } })),
+      setAutoState: (id, st) => set((s) => ({ ...dropWants(s, [id]), since: { ...s.since, [id]: Date.now() }, issues: s.issues.filter((x) => x.id !== id), runtime: { ...s.runtime, automations: { ...s.runtime.automations, [id]: st } } })),
       addTickets: (ts) => set((s) => {
         const at = Date.now();
         const tickets = [...ts.map((t, i) => ({ ...t, id: uid('t'), number: 90000000 + (at % 10000000) + i, at })), ...s.tickets];
@@ -404,6 +415,8 @@ export const useApp = create<State>()(
           syncEquity(c, tickets, hit.map((t) => t.accountId));
         }) };
       }),
+      installPkg: (p) => set((s) => ({ packages: [p, ...s.packages.filter((x) => !samePkg(x, { pkg: p.name, version: p.version }))] })),
+      uninstallPkg: (p) => set((s) => ({ packages: s.packages.filter((x) => x !== p) })),
       setOffline: (offline) => set({ offline }),
       simulateIssues: () => set((s) => {
         const has = (id: string) => [...s.applied.accounts, ...s.applied.automations].some((x) => x.id === id);
@@ -413,7 +426,7 @@ export const useApp = create<State>()(
           if (reason === 'stop') runtime.automations[id] = 'failed';
           else runtime.accounts[id] = reason === 'permission' ? 'connected' : reason === 'reconnecting' ? 'reconnecting' : 'disconnected';
         });
-        return { ...dropWants(s, issues.map((x) => x.id)), issues, runtime, selection: null };
+        return { ...dropWants(s, issues.map((x) => x.id)), issues, runtime, since: { ...s.since, ...Object.fromEntries(issues.filter((x) => x.reason === 'stop').map((x) => [x.id, x.at])) }, selection: null };
       }),
       resetDemo: () => set({ ...initial() }),
       completeSetup: (k) => set((s) => ({ setupDone: s.setupDone.includes(k) ? s.setupDone : [...s.setupDone, k] })),
@@ -421,10 +434,11 @@ export const useApp = create<State>()(
     }),
     {
       name: 'cuetick-proto-v1',
-      partialize: (s) => ({ auth: s.auth, applied: s.applied, draft: s.draft, runtime: s.runtime, issues: s.issues, tickets: s.tickets, layout: s.layout, notes: s.notes, minimap: s.minimap, mode: s.mode, settings: s.settings, setupDone: s.setupDone }),
+      partialize: (s) => ({ auth: s.auth, applied: s.applied, draft: s.draft, runtime: s.runtime, issues: s.issues, packages: s.packages, since: s.since, tickets: s.tickets, layout: s.layout, notes: s.notes, minimap: s.minimap, mode: s.mode, settings: s.settings, setupDone: s.setupDone }),
       merge: (saved, cur) => {
         const p = (saved ?? {}) as Partial<State> & { comments?: OldThread[] };
         const { comments, ...rest } = p;
+        [p.applied, p.draft].forEach((c) => c?.automations.forEach(oldBot));
         return { ...cur, ...rest, notes: p.notes ?? (comments ? fromComments(comments) : cur.notes) };
       },
       // a connection attempt does not survive a reload: finish it
