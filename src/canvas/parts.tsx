@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../store/app';
-import { accountsOf, reachedAccounts, splitKey, targetName } from '../store/logic';
+import { accountsOf, kindLabel, reachedAccounts, splitKey, targetName } from '../store/logic';
 import { Tip } from '../ui/Tip';
 import type { Config, Ticket } from '../data/types';
 
@@ -79,13 +79,13 @@ export function Targets({ id, cfg }: { id: string; cfg: Config }) {
 }
 
 /** Automations that reach a group or an account (R72). */
-export function Sources({ target, cfg }: { target: string; cfg: Config }) {
+export function Sources({ target, cfg, kinds }: { target: string; cfg: Config; /** Show what each source is; a group is always reached directly */ kinds?: boolean }) {
   const select = useApp((s) => s.select);
   const [t, id] = splitKey(target);
   const group = t === 'a' ? cfg.accounts.find((a) => a.id === id)?.groupId : null;
   const rows = cfg.links.filter((l) => l.target === target || (group && l.target === `g:${group}`)).flatMap((l) => {
     const au = cfg.automations.find((a) => a.id === l.source);
-    return au ? [{ k: l.id, id: au.id, name: au.name, via: l.target === target ? 'Direct' : `via ${targetName(cfg, l.target)}` }] : [];
+    return au ? [{ k: l.id, id: au.id, name: au.name, via: kinds ? kindLabel[au.kind] : l.target === target ? 'Direct' : `via ${targetName(cfg, l.target)}` }] : [];
   });
   return (
     <Sec title="Sources">

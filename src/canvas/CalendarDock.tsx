@@ -2,9 +2,10 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useApp } from '../store/app';
 import { autoState, reachedAccounts } from '../store/logic';
+import { runs, schedule, wallNow } from '../store/rules';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const DAY = 86_400_000;
 
 // Overlapping blocks share the day side by side, as in Google Calendar: blocks that overlap (directly or through
 // another block) form a cluster; each takes the first free column, all in a cluster get the same width, and a block
@@ -48,7 +49,14 @@ export function CalendarDock() {
   const [showDisabled, setShowDisabled] = useState(false);
   const [onlyCal, setOnlyCal] = useState<string>('all');
   const [picked, setPicked] = useState<string | null>(null);
-  const items = cals.filter((c) => onlyCal === 'all' || c.id === onlyCal).flatMap((c) => (c.rules ?? []).filter((r) => showDisabled || (r.enabled && autoState(cfg, s.runtime, c.id) === 'enabled')).flatMap((r) => r.days.map((d) => ({ c, r, d }))));
+  const now = wallNow(s.settings.tz);
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  // one block per day: a window that crosses midnight is split
+  const items = cals.filter((c) => onlyCal === 'all' || c.id === onlyCal).flatMap((c) => (c.rules ?? []).filter((r) => showDisabled || (r.enabled && autoState(cfg, s.runtime, c.id) === 'enabled')).flatMap((r) => runs(r, monday, new Date(monday.getTime() + 7 * DAY - 1)).flatMap((x) => DAYS.flatMap((d, i) => {
+    const day = new Date(monday); day.setDate(day.getDate() + i); const min = (t: Date) => (t.getTime() - day.getTime()) / 60_000;
+    const st = Math.max(min(x.start), 6 * 60), en = Math.min(r.timing === 'at' ? min(x.end) + 10 : min(x.end), 23 * 60);
+    return en > st ? [{ c, r, d, st, en }] : [];
+  }))));
   const sel = items.find((i) => `${i.c.id}-${i.r.id}-${i.d}` === picked);
   const H0 = 6 * 60, H1 = 23 * 60;
   // Blocks are at least 18 px tall, so a short rule takes more time on screen than it lasts: overlap uses what is drawn.
@@ -60,10 +68,7 @@ export function CalendarDock() {
     return () => ro.disconnect();
   }, []);
   const minDur = (18 / Math.max(colH, 1)) * (H1 - H0);
-  const span = (r: { start: string; end: string; timing: string }): [number, number] => {
-    const st = toMin(r.start), en = r.timing === 'at' ? st + 10 : toMin(r.end);
-    return [st, Math.max(en, st + minDur)];
-  };
+  const span = (x: { st: number; en: number }): [number, number] => [x.st, Math.max(x.en, x.st + minDur)];
   return (
     <div className="cal-dock">
       <div className="row" style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
@@ -83,15 +88,15 @@ export function CalendarDock() {
           <div style={{ position: 'relative' }}>{[6, 9, 12, 15, 18, 21].map((h) => <div key={h} className="help" style={{ position: 'absolute', top: `${((h * 60 - H0) / (H1 - H0)) * 100}%`, fontSize: 11 }}>{String(h).padStart(2, '0')}:00</div>)}</div>
           {DAYS.map((d, di) => {
             const dayItems = items.filter((i) => i.d === d);
-            const slots = layoutDay(dayItems, (i) => span(i.r));
+            const slots = layoutDay(dayItems, span);
             return (
             <div key={d} ref={di === 0 ? colRef : undefined} style={{ position: 'relative', background: 'var(--soft)', borderRadius: 8, minHeight: 180 }}>
               {dayItems.map((i) => {
-                const st = toMin(i.r.start), en = i.r.timing === 'at' ? st + 10 : toMin(i.r.end);
+                const { st, en } = i;
                 const sl = slots.get(i)!;
                 const pct = 100 / sl.cols;
-                const flat = i.r.actions.includes('Flatten');
-                const all = i.r.actions.includes('Block · All trades');
+                const flat = i.r.actions.some((x) => x.kind === 'Flatten');
+                const all = i.r.actions.some((x) => x.kind === 'Block all trades');
                 const k = `${i.c.id}-${i.r.id}-${i.d}`;
                 return (
                   <button key={k} onClick={() => setPicked(k)} title={`${i.r.name} · ${i.c.name}`}
@@ -109,8 +114,8 @@ export function CalendarDock() {
             <>
               <div className="help">{sel.c.name}</div>
               <div style={{ fontWeight: 700, fontSize: 15, margin: '2px 0 8px' }}>{sel.r.name}</div>
-              <div className="kv"><span>When</span><span>{sel.d} {sel.r.start}{sel.r.timing !== 'at' && ` to ${sel.r.end}`}</span></div>
-              <div className="kv"><span>Actions</span><span>{sel.r.actions.join(' → ')}</span></div>
+              <div className="kv"><span>When</span><span>{schedule(sel.r).join(' ')}</span></div>
+              <div className="kv"><span>Actions</span><span>{sel.r.actions.map((x) => x.kind).join(' → ')}</span></div>
               <div className="kv"><span>State</span><span>{sel.r.enabled ? 'Enabled' : 'Disabled'}</span></div>
               <div className="sec-title" style={{ marginTop: 12 }}>Reaches</div>
               {reachedAccounts(cfg, sel.c.id).map((a) => <div key={a.id} className="kv"><span>{a.name}</span><span>{a.groupId ? 'via group' : 'direct'}</span></div>)}

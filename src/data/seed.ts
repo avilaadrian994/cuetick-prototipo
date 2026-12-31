@@ -1,15 +1,17 @@
 import type { Config, Issue, Package, Param, Runtime, Ticket, XY } from './types';
 
+const nextDay = (day: string) => { const x = new Date(); while (x.toLocaleDateString('en-US', { weekday: 'short' }) !== day) x.setDate(x.getDate() + 1); return [x.getFullYear(), x.getMonth() + 1, x.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
+
 export const seedConfig: Config = {
   groups: [
     { id: 'g-ftmo', name: 'Funded · FTMO' },
     { id: 'g-ic', name: 'Live · IC Markets' },
   ],
   accounts: [
-    { id: 'ftmo-01', name: 'ftmo-01', platform: 'MT5', server: 'FTMO-Server3', login: '5102231', path: 'C:/MT5/ftmo-01/terminal64.exe', balance: 100000, equity: 100410, currency: 'USD', groupId: 'g-ftmo', linkedSymbols: [{ instrument: 'XAU/USD', symbol: 'XAUUSD' }, { instrument: 'EUR/USD', symbol: 'EURUSD' }] },
-    { id: 'ftmo-02', name: 'ftmo-02', platform: 'MT5', server: 'FTMO-Server3', login: '5102232', path: 'C:/MT5/ftmo-02/terminal64.exe', balance: 100000, equity: 99820, currency: 'USD', groupId: 'g-ftmo', linkedSymbols: [{ instrument: 'XAU/USD', symbol: 'XAUUSD' }] },
-    { id: 'ftmo-03', name: 'ftmo-03', platform: 'MT5', server: 'FTMO-Server3', login: '5102233', path: 'C:/MT5/ftmo-03/terminal64.exe', balance: 100000, equity: 100150, currency: 'USD', groupId: 'g-ftmo', linkedSymbols: [{ instrument: 'XAU/USD', symbol: 'XAUUSD' }] },
-    { id: 'live-main', name: 'live-main', platform: 'MT5', server: 'ICMarkets-Live08', login: '8812001', path: 'C:/MT5/live-main/terminal64.exe', balance: 100000, equity: 101240, currency: 'USD', groupId: 'g-ic', linkedSymbols: [{ instrument: 'XAU/USD', symbol: 'XAUUSD.a' }, { instrument: 'EUR/USD', symbol: 'EURUSD.a' }] },
+    { id: 'ftmo-01', name: 'ftmo-01', platform: 'MT5', server: 'FTMO-Server3', login: '5102231', path: 'C:/MT5/ftmo-01/terminal64.exe', balance: 100000, equity: 100410, currency: 'USD', dayPnl: 320, groupId: 'g-ftmo', linkedSymbols: [{ instrument: 'XAU/USD', symbol: 'XAUUSD' }, { instrument: 'EUR/USD', symbol: 'EURUSD' }] },
+    { id: 'ftmo-02', name: 'ftmo-02', platform: 'MT5', server: 'FTMO-Server3', login: '5102232', path: 'C:/MT5/ftmo-02/terminal64.exe', balance: 100000, equity: 99820, currency: 'USD', dayPnl: -90, groupId: 'g-ftmo', linkedSymbols: [{ instrument: 'XAU/USD', symbol: 'XAUUSD' }] },
+    { id: 'ftmo-03', name: 'ftmo-03', platform: 'MT5', server: 'FTMO-Server3', login: '5102233', path: 'C:/MT5/ftmo-03/terminal64.exe', balance: 100000, equity: 100150, currency: 'USD', dayPnl: 180, groupId: 'g-ftmo', linkedSymbols: [{ instrument: 'XAU/USD', symbol: 'XAUUSD' }] },
+    { id: 'live-main', name: 'live-main', platform: 'MT5', server: 'ICMarkets-Live08', login: '8812001', path: 'C:/MT5/live-main/terminal64.exe', balance: 100000, equity: 101240, currency: 'USD', dayPnl: 240, groupId: 'g-ic', linkedSymbols: [{ instrument: 'XAU/USD', symbol: 'XAUUSD.a' }, { instrument: 'EUR/USD', symbol: 'EURUSD.a' }] },
     { id: 'live-swing', name: 'live-swing', platform: 'MT5', server: 'ICMarkets-Live08', login: '8812002', path: 'C:/MT5/live-swing/terminal64.exe', balance: 50000, equity: 50320, currency: 'USD', groupId: 'g-ic', linkedSymbols: [{ instrument: 'XAU/USD', symbol: 'XAUUSD.a' }] },
     { id: 'live-scalp', name: 'live-scalp', platform: 'MT5', server: 'ICMarkets-Live08', login: '8812003', path: 'C:/MT5/live-scalp/terminal64.exe', balance: 30000, equity: 30000, currency: 'USD', groupId: 'g-ic', linkedSymbols: [] },
     { id: 'solo-xau', name: 'solo-xau', platform: 'MT5', server: 'Pepperstone-Edge02', login: '3340021', path: 'C:/MT5/solo-xau/terminal64.exe', balance: 25000, equity: 25110, currency: 'USD', groupId: null, linkedSymbols: [{ instrument: 'XAU/USD', symbol: 'XAUUSD' }] },
@@ -17,9 +19,9 @@ export const seedConfig: Config = {
   ],
   automations: [
     { id: 'cal-news', kind: 'calendar', name: 'High-impact news', rules: [
-      { id: 'r-nfp', name: 'NFP', enabled: true, timing: 'event', start: '14:15', end: '14:45', days: ['Fri'], actions: ['Block · New orders'] },
-      { id: 'r-cpi', name: 'CPI', enabled: true, timing: 'event', start: '14:20', end: '14:50', days: ['Wed'], actions: ['Flatten', 'Block · New orders'] },
-      { id: 'r-fomc', name: 'FOMC', enabled: false, timing: 'range', start: '19:45', end: '20:30', days: ['Wed'], actions: ['Block · All trades'] },
+      { id: 'r-nfp', name: 'NFP', enabled: true, timing: 'event', days: [], date: nextDay('Fri'), start: '14:30:00', end: '', before: 900, after: 900, actions: [{ kind: 'Block new orders', symbols: [] }] },
+      { id: 'r-fomc', name: 'FOMC', enabled: true, timing: 'range', weekly: true, days: ['Wed'], start: '19:45:00', end: '20:30:00', actions: [{ kind: 'Block all trades', symbols: [] }] },
+      { id: 'r-cpi', name: 'CPI', enabled: false, timing: 'event', days: [], date: nextDay('Tue'), start: '14:30:00', end: '', before: 900, after: 900, actions: [{ kind: 'Flatten', symbols: ['XAU/USD', 'NAS100'] }, { kind: 'Block all trades', symbols: [] }] },
     ] },
     { id: 'bot-xau', kind: 'bot', name: 'XAU Replicator', platform: 'MT5', pkg: 'XAU Replicator', version: '1.4.0', executionMode: 'Live', tradeManagement: 'Own trades', params: { lotSize: 0.5, maxOpen: 3 } },
     { id: 'ts-ny', kind: 'station', name: 'Buy at NY open', unit: 'Lots', confirmBeforeSubmit: false, destinations: [] },

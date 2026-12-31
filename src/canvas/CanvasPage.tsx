@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReactFlow, ReactFlowProvider, Background, BackgroundVariant, useReactFlow, ConnectionLineType, useNodesInitialized, SelectionMode, useViewport } from '@xyflow/react';
-import type { Node, Edge, Connection, NodeChangeset, OnConnectStart } from '@xyflow/react';
+import type { FinalConnectionState, Node, Edge, Connection, NodeChangeset, OnConnectStart } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './canvas.css';
 import { CalendarDays } from 'lucide-react';
 import { useApp } from '../store/app';
+import { wallNow } from '../store/rules';
 import { autoState, canLink, blockers, diff, splitKey, groupPlatform } from '../store/logic';
 import type { Validity } from '../store/logic';
 import { CanvasCtx } from './ctx';
@@ -65,7 +66,7 @@ function CanvasInner() {
   const [modePrompt, setModePrompt] = useState(false);
 
   const changes = useMemo(() => diff(s.applied, s.draft), [s.applied, s.draft]);
-  const conflictList = useMemo(() => (editing ? blockers(s.draft, s.applied, s.runtime, s.packages) : []), [editing, s.draft, s.applied, s.runtime, s.packages]);
+  const conflictList = useMemo(() => (editing ? blockers(s.draft, s.applied, s.runtime, s.packages, wallNow(s.settings.tz)) : []), [editing, s.draft, s.applied, s.runtime, s.packages, s.settings.tz]);
 
   // --- derived selection relations
   const rel = useMemo(() => {
@@ -95,10 +96,11 @@ function CanvasInner() {
   const linkTargets = useMemo(() => {
     if (!connecting) return null;
     const m = new Map<string, Validity>();
-    cfg.groups.forEach((g) => m.set(`g:${g.id}`, canLink(cfg, connecting, `g:${g.id}`)));
-    cfg.accounts.forEach((a) => m.set(`a:${a.id}`, canLink(cfg, connecting, `a:${a.id}`)));
+    const now = wallNow(s.settings.tz);
+    cfg.groups.forEach((g) => m.set(`g:${g.id}`, canLink(cfg, connecting, `g:${g.id}`, now)));
+    cfg.accounts.forEach((a) => m.set(`a:${a.id}`, canLink(cfg, connecting, `a:${a.id}`, now)));
     return m;
-  }, [connecting, cfg]);
+  }, [connecting, cfg, s.settings.tz]);
 
   const pendingNodes = useMemo(() => {
     const p = new Set<string>();
@@ -278,13 +280,40 @@ function CanvasInner() {
 
   // --- connecting (Edition only)
   const onConnectStart: OnConnectStart = useCallback((_e, p) => { if (p.nodeId && p.handleType === 'source') useApp.getState().setConnecting(p.nodeId); }, []);
-  const onConnectEnd = useCallback(() => useApp.getState().setConnecting(null), []);
+  const onConnectEnd = useCallback((_: unknown, end: FinalConnectionState) => {
+    const st = useApp.getState(); st.setConnecting(null);
+    // Two calendar rules that cannot live together are not visible on the canvas: say which ones (R44).
+    if (end.isValid || !end.fromNode || !end.toHandle?.id) return;
+    const v = canLink(st.draft, end.fromNode.id, end.toHandle.id, wallNow(st.settings.tz));
+    if (!v.ok && v.clash) st.toast({ tone: 'error', title: 'Link not created · rule conflict', detail: v.reason });
+  }, []);
   const onConnect = useCallback((c: Connection) => {
     if (!c.targetHandle) return;
     const ok = useApp.getState().addLink(c.source, c.targetHandle);
     if (!ok) useApp.getState().toast({ tone: 'error', title: 'This link is not allowed' });
   }, []);
-  const isValidConnection = useCallback((c: Connection | Edge) => !!c.targetHandle && canLink(useApp.getState().draft, c.source, c.targetHandle as string).ok, []);
+  const isValidConnection = useCallback((c: Connection | Edge) => !!c.targetHandle && canLink(useApp.getState().draft, c.source, c.targetHandle as string, wallNow(useApp.getState().settings.tz)).ok, []);
+
+  // --- menu of a group: right click (dragging with it still pans), long press, or Ctrl and click on a Mac
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const press = useRef<{ id: string; x: number; y: number; hold?: number } | null>(null);
+  const openMenu = (p: { id: string; x: number; y: number }) => { useApp.getState().select({ kind: 'node', id: p.id }); setMenu(p); };
+  const groupAt = (t: EventTarget) => (editing && s.tool !== 'note' ? (t as HTMLElement).closest<HTMLElement>('.react-flow__node [data-drop-group]')?.dataset.dropGroup : undefined);
+  const onPress = (e: React.PointerEvent) => {
+    window.clearTimeout(press.current?.hold); press.current = null;
+    const id = groupAt(e.target); if (!id || (e.pointerType === 'touch' ? !e.isPrimary || (e.target as HTMLElement).closest('button, .ar') : e.button !== 2)) return;
+    const p = { id, x: e.clientX, y: e.clientY };
+    press.current = { ...p, hold: e.pointerType === 'touch' ? window.setTimeout(() => { press.current = null; openMenu(p); }, 550) : undefined };
+  };
+  const onPressMove = (e: React.PointerEvent) => { const p = press.current; if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) { window.clearTimeout(p.hold); press.current = null; } };
+  const onPressEnd = (e: React.PointerEvent) => { const p = press.current; press.current = null; window.clearTimeout(p?.hold); if (p && e.button === 2) openMenu(p); };
+  const rename = (id: string) => {
+    useApp.getState().select({ kind: 'node', id });
+    setTimeout(() => {
+      document.querySelector<HTMLElement>('.inspector.collapsed .collapse-btn')?.click();
+      setTimeout(() => { const el = document.querySelector<HTMLInputElement>('.inspector input[aria-label="Name"]'); el?.focus(); el?.select(); }, 30);
+    }, 30);
+  };
 
   // --- keyboard
   useEffect(() => {
@@ -294,6 +323,9 @@ function CanvasInner() {
       const st = useApp.getState();
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && st.mode === 'edition') { e.preventDefault(); if (e.shiftKey) st.redo(); else st.undo(); }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y' && st.mode === 'edition') { e.preventDefault(); st.redo(); }
+      const grp = st.mode === 'edition' && st.selection?.kind === 'node' && st.draft.groups.find((g) => g.id === st.selection!.id);
+      if (grp && e.key === 'F2') { e.preventDefault(); rename(grp.id); return; }
+      if (grp && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); st.duplicateGroup(grp.id); return; }
       if (e.key === 'Escape' && (st.openNote || st.noteDraft)) { st.setOpenNote(null); return; }
       if (e.key === 'Escape' && st.tool === 'note') { st.setTool('select'); return; }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); st.setCanvasSearch(!st.canvasSearch); return; }
@@ -348,7 +380,8 @@ function CanvasInner() {
         <div ref={wrap} className={`cv${editing ? ' editing' : ''}${connecting ? ' connecting' : ''}${s.tool === 'select' ? ' select' : ''}${s.tool === 'note' ? ' noting' : ''}`}
           // The right button pans the canvas (panOnDrag), so the browser menu never opens here.
           // Text fields keep their native menu (copy, paste).
-          onContextMenu={(e) => { if (!(e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) e.preventDefault(); }}>
+          onPointerDownCapture={onPress} onPointerMoveCapture={onPressMove} onPointerUpCapture={onPressEnd}
+          onContextMenu={(e) => { const id = e.ctrlKey && e.button === 0 && groupAt(e.target); if (id) openMenu({ id, x: e.clientX, y: e.clientY }); if (!(e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) e.preventDefault(); }}>
           <ReactFlow
             nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}
@@ -403,6 +436,7 @@ function CanvasInner() {
           {small && <Toasts top={bp === 'phone' ? 66 : 24} />}
         </div>
       </div>
+      {menu && editing && <GroupMenu at={menu} onClose={() => setMenu(null)} onRename={() => rename(menu.id)} onDuplicate={() => s.duplicateGroup(menu.id)} onDelete={() => setDelPrompt({ ids: [menu.id], links: [] })} />}
       {dragAcc && accDrag && (
         <div className="ghost" style={{ left: accDrag.x - 40, top: accDrag.y - 24 }}>
           <KindIcon kind="account" size={16} />
@@ -482,5 +516,29 @@ export function DeletePrompt({ ids, links: linkIds = [], onClose }: { ids: strin
         <button className="btn solid-red" autoFocus onClick={() => { s.removeElements(ids, linkIds); onClose(); s.toast({ tone: 'info', title: single ? `«${items[0].name}» removed from the draft` : `${total} ${items.length ? 'elements' : 'links'} removed from the draft`, detail: 'Undo with Ctrl Z, or discard the draft.' }); }}>Remove</button>
       </div>
     </Modal>
+  );
+}
+
+function GroupMenu({ at, onClose, onRename, onDuplicate, onDelete }: { at: { x: number; y: number }; onClose: () => void; onRename: () => void; onDuplicate: () => void; onDelete: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector('button')?.focus({ preventScroll: true });
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
+      const l = [...(ref.current?.querySelectorAll('button') ?? [])]; const i = l.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length]?.focus(); }
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [onClose]);
+  const mac = /Mac|iP/.test(navigator.platform);
+  const item = (label: string, key: string, go: () => void, red?: boolean) => <button role="menuitem" className={red ? 'red' : ''} onClick={() => { onClose(); go(); }}>{label}<kbd>{key}</kbd></button>;
+  return (
+    <>
+      <div className="veil" onPointerDown={onClose} onContextMenu={(e) => e.preventDefault()} />
+      <div ref={ref} className="menu gmenu" role="menu" style={{ left: Math.min(at.x, window.innerWidth - 236), top: Math.min(at.y, window.innerHeight - 160) }}>
+        {item('Rename', 'F2', onRename)}{item('Duplicate', mac ? '⌘ D' : 'Ctrl D', onDuplicate)}<hr />{item('Delete group', mac ? '⌫' : 'Del', onDelete, true)}
+      </div>
+    </>
   );
 }

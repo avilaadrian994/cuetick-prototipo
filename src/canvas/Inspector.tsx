@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Copy, Plus, Trash2, X, Loader2, Check } from 'lucide-react';
+import { ArrowRight, Check, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useApp } from '../store/app';
-import { accLabel, accState, accountsOf, autoState, groupPlatform, kindLabel, money, splitKey, targetName, targetPlatform } from '../store/logic';
-import type { Account, Automation, CalendarRule, Config, Group, Link } from '../data/types';
+import { accLabel, accState, accountsOf, autoState, groupPlatform, kindLabel, splitKey, targetName, targetPlatform } from '../store/logic';
+import type { Account, Automation, Config, Group, Link } from '../data/types';
 import { Modal } from '../ui/Modal';
 import { DeletePrompt } from './CanvasPage';
 import { StationAction } from './StationAction';
 import { BotPanel } from './BotPanel';
 import { SignalPanel } from './SignalPanel';
+import { CalendarPanel } from './CalendarPanel';
+import { useBp } from '../shell/useBp';
 import { Activity, Head, Rows, Sec, Sources, State, Targets, TextField, lastTrade } from './parts';
 
 const stDot = (st?: string) => (st === 'connected' || st === 'running' || st === 'enabled' ? 'green' : st === 'reconnecting' || st === 'connecting' ? 'amber' : st === 'failed' ? 'red' : 'gray');
@@ -47,7 +49,7 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
       <button className="icon-btn" style={{ position: 'absolute', right: 12, top: 12, width: 26, height: 26, display: 'none' }} onClick={() => s.select(null)}><X size={15} /></button>
       {body}
       {editing && !collapsed && sel.kind === 'node' && (
-        <div className="sec">
+        <div className="sec rm-sec">
           <button className="rm" onClick={() => setDel(true)}><Trash2 size={16} strokeWidth={1} />Remove</button>
         </div>
       )}
@@ -86,6 +88,7 @@ function AccountPanel({ a, cfg, editing }: { a: Account; cfg: Config; editing: b
   const st = accState(cfg, s.runtime, a.id);
   const isNew = !s.applied.accounts.some((x) => x.id === a.id);
   const mine = s.tickets.filter((t) => t.accountId === a.id);
+  const small = useBp() !== 'desk';
   const [symOpen, setSymOpen] = useState(false);
   const upd = (fn: (x: Account) => void) => s.edit((d) => fn(d.accounts.find((x) => x.id === a.id)!));
   const control = (
@@ -102,42 +105,36 @@ function AccountPanel({ a, cfg, editing }: { a: Account; cfg: Config; editing: b
         <>
           <Sec title="General">
             <TextField label="Name" value={a.name} error={dupName(cfg, 'account', a.id, a.name)} onCommit={(v) => upd((x) => { x.name = v; })} />
-            <div className="field"><label>Group</label>
-              <select className="input filled" value={a.groupId ?? ''} onChange={(e) => { const v = e.target.value || null; const gp = v ? groupPlatform(cfg, v) : 'Unknown'; if (v && gp !== 'Unknown' && gp !== a.platform) { s.toast({ tone: 'error', title: 'Groups are homogeneous', detail: `${a.name} is ${a.platform}; that group is ${gp}.` }); return; } s.moveAccount(a.id, v); }}>
-                <option value="">No group</option>
-                {cfg.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-              <span className="help">You can also drag the account onto a group.</span>
-            </div>
+            <Rows rows={[['Platform', a.platform, 'Set when the account was added. It cannot change.']]} />
+            {small && ( // without a mouse, dragging an account onto a group is hard: choose it here
+              <div className="field" style={{ marginTop: 9 }}><label>Group</label>
+                <select className="input filled" aria-label="Group" value={a.groupId ?? ''} onChange={(e) => { const v = e.target.value || null; const gp = v ? groupPlatform(cfg, v) : 'Unknown'; if (v && gp !== 'Unknown' && gp !== a.platform) { s.toast({ tone: 'error', title: 'Groups are homogeneous', detail: `${a.name} is ${a.platform}; that group is ${gp}.` }); return; } s.moveAccount(a.id, v); }}>
+                  <option value="">No group</option>
+                  {cfg.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </select>
+              </div>
+            )}
           </Sec>
           {control}
-          <Sec title={a.platform === 'MT5' ? 'MT5 connection' : 'OANDA connection'}>
-            {a.platform === 'MT5' && <TextField label="Terminal path" value={a.path} mono onCommit={(v) => upd((x) => { x.path = v; })} error={!a.path ? 'Required.' : undefined} />}
-            <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-              <div style={{ flex: 1 }}><TextField label="Login" value={a.login} onCommit={(v) => upd((x) => { x.login = v; })} /></div>
-              <div style={{ flex: 1.3 }}><TextField label="Server" value={a.server} onCommit={(v) => upd((x) => { x.server = v; })} /></div>
-            </div>
-            <TextField label="Password" value="••••••••" type="password" help="Only used when the terminal asks for it." />
-          </Sec>
         </>
       ) : (
         <>
           {control}
-          <Activity rows={[['Last fill', lastTrade(mine.filter((t) => !t.pending))], ['Open positions', mine.filter((t) => !t.pending).length], ['Pending orders', mine.filter((t) => t.pending).length]]} />
-          <Sec title="Connection"><Rows rows={[['Login', a.login], ['Server', a.server]]} /></Sec>
+          <Activity rows={[['Last fill', lastTrade(mine.filter((t) => !t.pending))], ['Open positions', st === 'connected' ? mine.filter((t) => !t.pending).length : '-'], ['Pending orders', st === 'connected' ? mine.filter((t) => t.pending).length : '-']]} />
         </>
       )}
+      <Sec title="Connection"><Rows rows={[['Login', a.login], ['Server', a.server]]} /></Sec>
       <Sources target={`a:${a.id}`} cfg={cfg} />
-      <Sec title={`Linked symbols · ${a.linkedSymbols.length}`}>
+      <Sec title="Linked symbols">
         {a.linkedSymbols.map((x, i) => (
-          <div key={i} className="kv"><span>{x.instrument}</span><span className="row">{x.symbol}{editing && <button className="icon-btn" style={{ width: 22, height: 22 }} onClick={() => upd((y) => { y.linkedSymbols.splice(i, 1); })}><X size={13} /></button>}</span></div>
+          <div key={i} className={`ls${editing ? ' ed' : ''}`}><span>{x.instrument}</span><ArrowRight size={14} strokeWidth={1.25} /><b>{x.symbol}</b>
+            {editing && <button className="icon-btn" aria-label={`Unlink ${x.instrument}`} title="Unlink" onClick={() => upd((y) => { y.linkedSymbols.splice(i, 1); })}><X size={16} strokeWidth={1.25} /></button>}
+          </div>
         ))}
-        <button className="btn sm" style={{ marginTop: 8 }} onClick={() => setSymOpen(true)}><Plus size={14} strokeWidth={1.5} />Link symbol</button>
+        {!a.linkedSymbols.length && <p className="none">No linked symbols yet</p>}
+        {editing && <button className="btn wide" onClick={() => setSymOpen(true)}><Plus size={16} strokeWidth={1.25} />Link symbol</button>}
       </Sec>
-      {symOpen && <SymbolModal onClose={() => setSymOpen(false)} onSave={(instrument, symbol) => {
-        if (editing) upd((x) => { x.linkedSymbols.push({ instrument, symbol }); });
-        else { s.edit((d) => { d.accounts.find((x) => x.id === a.id)!.linkedSymbols.push({ instrument, symbol }); }); useApp.setState((st) => ({ applied: { ...st.applied, accounts: st.applied.accounts.map((x) => x.id === a.id ? { ...x, linkedSymbols: [...x.linkedSymbols, { instrument, symbol }] } : x) } })); s.toast({ tone: 'success', title: `${instrument} → ${symbol} linked`, detail: `Used by ${a.name} from the next order.` }); }
-      }} />}
+      {symOpen && editing && <SymbolModal onClose={() => setSymOpen(false)} onSave={(instrument, symbol) => upd((x) => { x.linkedSymbols.push({ instrument, symbol }); })} />}
     </>
   );
 }
@@ -161,54 +158,26 @@ function SymbolModal({ onClose, onSave }: { onClose: () => void; onSave: (i: str
 function GroupPanel({ g, cfg, editing }: { g: Group; cfg: Config; editing: boolean }) {
   const s = useApp();
   const members = cfg.accounts.filter((a) => a.groupId === g.id);
-  const plat = groupPlatform(cfg, g.id);
-  const [results, setResults] = useState<{ name: string; ok: boolean; why?: string }[] | null>(null);
-  const [busy, setBusy] = useState(false);
+  const state = (id: string) => accState(cfg, s.runtime, id);
   const isNew = !s.applied.groups.some((x) => x.id === g.id);
-  const off = members.filter((m) => accState(cfg, s.runtime, m.id) === 'disconnected' && s.applied.accounts.some((x) => x.id === m.id));
-  const on = members.filter((m) => accState(cfg, s.runtime, m.id) !== 'disconnected');
-  const all = async (connect: boolean) => {
-    s.setWanted((connect ? off : on).map((m) => m.id), connect ? 'connected' : 'disconnected');
-    if (editing) return; // waits for Apply, with no results
-    setBusy(true); setResults(null);
-    await new Promise((r) => setTimeout(r, connect ? 1700 : 500));
-    setBusy(false);
-    setResults(members.map((m) => ({ name: m.name, ok: true, why: connect ? 'Connected' : 'Disconnected' })));
-  };
-  const connected = members.filter((m) => accState(cfg, s.runtime, m.id) === 'connected').length;
+  const off = members.filter((m) => state(m.id) === 'disconnected' && s.applied.accounts.some((x) => x.id === m.id));
+  const on = members.filter((m) => state(m.id) !== 'disconnected');
+  /** What the last button asked for: each account shows how it ended */
+  const [asked, setAsked] = useState<'connected' | 'disconnected' | null>(null);
+  const busy = !editing && asked === 'connected' && members.some((m) => state(m.id) === 'connecting');
+  const all = (w: 'connected' | 'disconnected') => { s.setWanted((w === 'connected' ? off : on).map((m) => m.id), w); setAsked(editing ? null : w); };
   return (
     <>
-      <Head k="Group" name={g.name} status={<span style={{ color: 'var(--text2)' }}>{members.length} accounts · {plat} · {connected}/{members.length} connected</span>} />
-      {editing && (
-        <Sec title="General">
-          <TextField label="Name" value={g.name} error={dupName(cfg, 'group', g.id, g.name)} onCommit={(v) => s.edit((d) => { d.groups.find((x) => x.id === g.id)!.name = v; })} />
-          <div className="kv"><span>Platform</span><span>{plat} <span className="help">· deduced</span></span></div>
-          <button className="btn sm" style={{ marginTop: 10 }} onClick={() => s.duplicateGroup(g.id)}><Copy size={14} strokeWidth={1} />Duplicate group</button>
-          <p className="help" style={{ marginTop: 6 }}>The copy keeps the links, not the accounts: an account belongs to one group only.</p>
-        </Sec>
-      )}
+      <Head k="Group" name={g.name} status={`${members.length} account${members.length === 1 ? '' : 's'}`} />
+      <Sec title="General">
+        {editing && <TextField label="Name" value={g.name} error={dupName(cfg, 'group', g.id, g.name)} onCommit={(v) => s.edit((d) => { d.groups.find((x) => x.id === g.id)!.name = v; })} />}
+        <Rows rows={[['Platform', groupPlatform(cfg, g.id), 'It comes from the accounts of the group. The first one sets it.']]} />
+      </Sec>
       <Sec title="Group connection">
-        <div className="row" style={{ gap: 8 }}>
-          <button className="btn green sm" disabled={busy || isNew || !off.length} onClick={() => all(true)}>{busy ? <Loader2 size={13} className="spin" /> : null}Connect all</button>
-          <button className="btn danger sm" disabled={busy || isNew || !on.length} onClick={() => all(false)}>Disconnect all</button>
-        </div>
-        {!editing && results && <div style={{ marginTop: 10 }}>{results.map((r) => <div key={r.name} className="kv"><span className="row"><Check size={13} color="var(--green)" />{r.name}</span><span>{r.why}</span></div>)}</div>}
+        <div className="two"><button className="btn h36" disabled={busy || isNew || !off.length} onClick={() => all('connected')}>Connect all</button><button className="btn danger h36" disabled={busy || isNew || !on.length} onClick={() => all('disconnected')}>Disconnect all</button></div>
+        {!editing && asked && <div className="res" role="status">{members.map((m) => { const x = state(m.id); return <div key={m.id} className="kv"><span>{x === asked ? <Check size={16} strokeWidth={1.25} color="var(--green)" /> : x === 'disconnected' ? <X size={16} strokeWidth={1.25} color="var(--red)" /> : <Loader2 size={14} className="spin" />}{m.name}</span><span>{accLabel[x]}</span></div>; })}</div>}
       </Sec>
-      <Sec title={`Accounts · ${members.length}`}>
-        {members.map((m) => (
-          <button key={m.id} className="kv" style={{ width: '100%', border: 0, background: 'none', padding: '5px 0' }} onClick={() => s.select({ kind: 'node', id: m.id })}>
-            <span className="row"><span className={`dot ${stDot(accState(cfg, s.runtime, m.id))}`} />{m.name}</span><span>{accState(cfg, s.runtime, m.id) === 'connected' ? money(m.balance, m.currency) : accLabel[accState(cfg, s.runtime, m.id)]}</span>
-          </button>
-        ))}
-        {!members.length && <p className="help">Empty group. It keeps its links and has zero recipients. Drag accounts onto it.</p>}
-      </Sec>
-      <Sources target={`g:${g.id}`} cfg={cfg} />
-      {!editing && (
-        <Sec title="Result today">
-          <div className="kv"><span>Realized PnL</span><span className="pos">+{(members.length * 412.5).toFixed(2)} USD</span></div>
-          <div className="kv"><span>Trades</span><span>{members.length * 3}</span></div>
-        </Sec>
-      )}
+      <Sources target={`g:${g.id}`} cfg={cfg} kinds />
     </>
   );
 }
@@ -220,6 +189,7 @@ function AutoPanel({ a, cfg, editing }: { a: Automation; cfg: Config; editing: b
   const upd = (fn: (x: Automation) => void) => s.edit((d) => fn(d.automations.find((x) => x.id === a.id)!));
   const nameError = dupName(cfg, a.kind, a.id, a.name);
   if (a.kind === 'bot') return <BotPanel a={a} cfg={cfg} editing={editing} nameError={nameError} upd={upd} />;
+  if (a.kind === 'calendar') return <CalendarPanel a={a} cfg={cfg} editing={editing} nameError={nameError} upd={upd} />;
   if (a.kind === 'signal') return <SignalPanel a={a} cfg={cfg} editing={editing} nameError={nameError} upd={upd} />;
   return (
     <>
@@ -235,99 +205,10 @@ function AutoPanel({ a, cfg, editing }: { a: Automation; cfg: Config; editing: b
         </Sec>
       )}
       <State st={st}><button className={`switch${st === 'enabled' ? ' on' : ''}`} role="switch" aria-checked={st === 'enabled'} aria-label="Enabled" onClick={() => s.setWanted([a.id], st === 'enabled' ? 'disabled' : 'enabled')} /></State>
-      {!editing && a.kind === 'calendar' && <Activity rows={calendarActivity(a.rules ?? [], st === 'enabled', s.settings.tz)} />}
-      {a.kind === 'calendar' && <CalendarRules a={a} editing={editing} upd={upd} />}
       {editing && a.kind === 'station' && <StationDestinations a={a} cfg={cfg} upd={upd} />}
       {!editing && a.kind === 'station' && <StationAction a={a} cfg={cfg} enabled={st === 'enabled'} />}
       <Targets id={a.id} cfg={cfg} />
     </>
-  );
-}
-
-/** Last and next time a rule acts, in the time zone of Settings. */
-function calendarActivity(rules: CalendarRule[], enabled: boolean, tz: string): [string, string][] {
-  const now = new Date(new Date().toLocaleString('en-US', { timeZone: tz })); const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const runs = rules.filter((r) => r.enabled).flatMap((r) => Array.from({ length: 15 }, (_, i) => i - 7).flatMap((off) => {
-    const at = (t: string) => { const d = new Date(now); d.setDate(d.getDate() + off); const [h, m] = t.split(':').map(Number); d.setHours(h, m, 0, 0); return d; };
-    const start = at(r.start); if (!r.days.includes(names[start.getDay()])) return [];
-    const end = r.timing === 'at' ? start : at(r.end); if (end < start) end.setDate(end.getDate() + 1);
-    return [{ r, start, end }];
-  })).sort((a, b) => a.start.getTime() - b.start.getTime());
-  const hm = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const when = (x: (typeof runs)[number] | undefined) => (x ? `${x.r.name} · ${x.start.toDateString() === now.toDateString() ? '' : `${names[x.start.getDay()]} `}${hm(x.start)}` : '-');
-  const past = runs.filter((x) => x.start <= now); const active = enabled ? past.filter((x) => x.end > now).pop() : undefined;
-  return [['Last triggered', when(past[past.length - 1])], ...(active ? [['Active until', hm(active.end)] as [string, string]] : []), ['Next trigger', enabled ? when(runs.find((x) => x.start > now)) : '-']];
-}
-
-function CalendarRules({ a, editing, upd }: { a: Automation; editing: boolean; upd: (fn: (x: Automation) => void) => void }) {
-  const s = useApp();
-  const [form, setForm] = useState<CalendarRule | null>(null);
-  const rules = a.rules ?? [];
-  const toggle = (r: CalendarRule) => {
-    const enabled = !r.enabled;
-    const put = (x?: Automation) => { const y = x?.rules?.find((z) => z.id === r.id); if (y) y.enabled = enabled; };
-    if (editing) upd(put); // waits for Apply
-    else s.patchLive((c) => put(c.automations.find((x) => x.id === a.id)));
-  };
-  const save = (r: CalendarRule) => {
-    if (editing) upd((x) => { const i = x.rules!.findIndex((y) => y.id === r.id); if (i >= 0) x.rules![i] = r; else x.rules!.push(r); });
-    else {
-      const put = (c: Config) => ({ ...c, automations: c.automations.map((x) => { if (x.id !== a.id) return x; const rs = [...(x.rules ?? [])]; const i = rs.findIndex((y) => y.id === r.id); if (i >= 0) rs[i] = r; else rs.push(r); return { ...x, rules: rs }; }) });
-      useApp.setState((st) => ({ applied: put(st.applied), draft: put(st.draft) }));
-      s.toast({ tone: 'success', title: `Rule «${r.name}» saved`, detail: 'Save only changes this rule in the applied configuration.' });
-    }
-    setForm(null);
-  };
-  return (
-    <Sec title={`Rules · ${rules.length}`}>
-      <p className="help" style={{ marginTop: -4 }}>Times in {s.settings.tz} (Settings → Time Zone).</p>
-      {rules.map((r) => (
-        <div key={r.id} style={{ background: 'var(--soft2)', borderRadius: 8, padding: '10px 12px', marginBottom: 6 }}>
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <button style={{ border: 0, background: 'none', padding: 0, fontWeight: 500, fontSize: 13 }} onClick={() => setForm(r)}>{r.name}</button>
-            <button className={`switch${r.enabled ? ' on' : ''}`} onClick={() => toggle(r)} title={r.enabled ? 'Disable rule' : 'Enable rule'} />
-          </div>
-          <div className="help" style={{ marginTop: 3 }}>{r.timing === 'at' ? `At ${r.start}` : `${r.start} to ${r.end}`} · {r.days.join(', ')}</div>
-          <div className="help" style={{ color: 'var(--text2)' }}>{r.actions.join(' → ')}</div>
-        </div>
-      ))}
-      <button className="btn sm" onClick={() => setForm({ id: `r-${Date.now()}`, name: '', enabled: false, timing: 'range', start: '14:00', end: '15:00', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], actions: ['Block · New orders'] })}><Plus size={14} strokeWidth={1.5} />Add rule</button>
-      {form && <RuleModal rule={form} onClose={() => setForm(null)} onSave={save} editing={editing} />}
-    </Sec>
-  );
-}
-
-function RuleModal({ rule, onClose, onSave, editing }: { rule: CalendarRule; onClose: () => void; onSave: (r: CalendarRule) => void; editing: boolean }) {
-  const [r, setR] = useState(rule);
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const acts = ['Block · New orders', 'Block · All trades', 'Flatten'] as const;
-  const conflict = r.actions.includes('Block · New orders') && r.actions.includes('Block · All trades') ? 'Block · New orders and Block · All trades disagree on modifications and closes.'
-    : r.actions.includes('Block · All trades') && r.actions.includes('Flatten') && r.actions.indexOf('Flatten') > r.actions.indexOf('Block · All trades') ? 'Block · All trades before Flatten would stop the scheduled closes.' : '';
-  return (
-    <Modal onClose={onClose} width={500}>
-      <h3>{rule.name ? `Rule «${rule.name}»` : 'New rule'}</h3>
-      <p className="sub">{editing ? 'Changes stay in the draft until Apply.' : 'Save stores only this rule in the applied configuration.'}</p>
-      <div className="field"><label>Name</label><input className="input" value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} autoFocus placeholder="e.g. ECB rate decision" /></div>
-      <div className="field"><label>Timing</label><div className="seg full">{([['range', 'Time range'], ['event', 'Around an event'], ['at', 'At a time']] as const).map(([k, l]) => <button key={k} className={r.timing === k ? 'on' : ''} onClick={() => setR({ ...r, timing: k })}>{l}</button>)}</div></div>
-      <div className="row" style={{ gap: 10 }}>
-        <div className="field" style={{ flex: 1 }}><label>{r.timing === 'event' ? 'Event time' : r.timing === 'at' ? 'Time' : 'Start'}</label><input className="input" type="time" value={r.start} onChange={(e) => setR({ ...r, start: e.target.value })} /></div>
-        {r.timing !== 'at' && <div className="field" style={{ flex: 1 }}><label>{r.timing === 'event' ? 'Window ends' : 'End'}</label><input className="input" type="time" value={r.end} onChange={(e) => setR({ ...r, end: e.target.value })} /></div>}
-      </div>
-      <div className="field"><label>Repeat weekly on</label>
-        <div className="row" style={{ gap: 4 }}>{days.map((d) => <button key={d} className={`btn sm${r.days.includes(d) ? ' dark' : ''}`} onClick={() => setR({ ...r, days: r.days.includes(d) ? r.days.filter((x) => x !== d) : [...r.days, d] })}>{d}</button>)}</div>
-      </div>
-      <div className="field"><label>Actions, in order</label>
-        {r.actions.map((ac, i) => (
-          <div key={i} className="row" style={{ background: 'var(--soft2)', borderRadius: 8, padding: '6px 6px 6px 12px', fontSize: 13 }}>
-            <span className="help">{i + 1}</span>{ac}<span className="help" style={{ marginLeft: 'auto' }}>All symbols</span>
-            <button className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => setR({ ...r, actions: r.actions.filter((_, j) => j !== i) })}><X size={13} /></button>
-          </div>
-        ))}
-        <div className="row" style={{ gap: 4 }}>{acts.map((ac) => <button key={ac} className="btn sm" onClick={() => setR({ ...r, actions: [...r.actions, ac] })}><Plus size={12} />{ac}</button>)}</div>
-      </div>
-      {conflict && <div className="box red" style={{ marginBottom: 14 }}><b>Conflict</b><p>{conflict}</p></div>}
-      <div className="actions"><button className="btn" onClick={onClose}>Cancel</button><button className="btn dark" disabled={!r.name.trim() || !r.actions.length || !!conflict || !r.days.length} onClick={() => onSave(r)}>{editing ? 'Done' : 'Save'}</button></div>
-    </Modal>
   );
 }
 

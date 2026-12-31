@@ -1,4 +1,5 @@
-import type { AccountStatus, Config, Platform, Automation, Link, Issue, Package, Runtime, RunState, Ticket, Want } from '../data/types';
+import { clashPlace, clashText, ruleClashes } from './rules';
+import type { Account, AccountStatus, Config, Platform, Automation, Link, Issue, Package, Runtime, RunState, Ticket, Want } from '../data/types';
 import { market } from '../data/seed';
 
 export const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 7)}`;
@@ -80,10 +81,10 @@ export function reachedAccounts(c: Config, autoId: string) {
   return [...set.values()];
 }
 
-export type Validity = { ok: true } | { ok: false; reason: string };
+export type Validity = { ok: true } | { ok: false; reason: string; /** Two calendar rules that cannot live together */ clash?: boolean };
 
 /** Validates a new link from source to target key (D19 / spec rules). */
-export function canLink(c: Config, source: string, target: string): Validity {
+export function canLink(c: Config, source: string, target: string, now = new Date()): Validity {
   const a = c.automations.find((x) => x.id === source);
   if (!a) return { ok: false, reason: 'Not an automation' };
   if (c.links.some((l) => l.source === source && l.target === target)) return { ok: false, reason: 'Already linked' };
@@ -103,6 +104,14 @@ export function canLink(c: Config, source: string, target: string): Validity {
     if (tp === 'Mixed') return { ok: false, reason: 'Group mixes platforms' };
     if (need !== 'Unknown' && need !== 'Mixed' && tp !== 'Unknown' && tp !== need)
       return { ok: false, reason: `Needs ${need}, this is ${tp}` };
+  }
+  if (a.kind === 'calendar') {
+    const hit = ruleClashes({ ...c, links: [...c.links, { id: 'new', source, target }] }, now).find((x) => x.a.cal.id === source || x.b.cal.id === source);
+    if (hit) {
+      // Both rules are saved already, so name the one that comes with the new link
+      const mine = hit.a.cal.id === source ? hit : { ...hit, a: hit.b, b: hit.a, ra: hit.rb, rb: hit.ra, flat: hit.flat && (hit.flat === 'a' ? 'b' as const : 'a' as const) };
+      return { ok: false, clash: true, reason: clashText(mine).replaceAll('this rule', mine.a.rule.name) };
+    }
   }
   return { ok: true };
 }
@@ -138,8 +147,9 @@ export function autoErrors(a: Automation, packages: Package[]): Record<string, s
 }
 
 /** Everything that keeps Apply disabled: conflicts, fields with errors and a new version for a bot that is running (R80). */
-export function blockers(draft: Config, applied: Config, rt: Runtime, packages: Package[]): Conflict[] {
+export function blockers(draft: Config, applied: Config, rt: Runtime, packages: Package[], now = new Date()): Conflict[] {
   const out = conflicts(draft);
+  ruleClashes(draft, now).forEach((c) => out.push({ id: `rc-${c.a.rule.id}-${c.b.rule.id}`, text: `Rule conflict: ${c.a.rule.name} and ${c.b.rule.name} on ${clashPlace(c)}`, nodes: [...new Set([c.a.cal.id, c.b.cal.id])] }));
   [...draft.groups, ...draft.accounts, ...draft.automations].forEach((x) => { if (!x.name.trim()) out.push({ id: `nm-${x.id}`, text: 'A name is missing', nodes: [x.id], field: true }); });
   draft.automations.forEach((a) => {
     const label = (k: string) => (k === 'sign' ? 'Sign' : k === 'timeout' ? 'Response timeout' : k === 'version' ? 'Bot Package' : findPkg(packages, a)?.params.find((p) => p.key === k)?.label ?? k);
@@ -224,3 +234,16 @@ export function diff(applied: Config, draft: Config): Change[] {
 }
 
 export const money = (n: number, cur = 'USD', dec = 0) => `${n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec })} ${cur}`;
+
+/** Today's return of a group: only its connected accounts count. Null when there are none. */
+export function groupReturn(c: Config, rt: Runtime, gid: string): { reason: string } | { realized: number; open: number; opening: number; pct: number; currency: string } | null {
+  const accs = c.accounts.filter((a) => a.groupId === gid && accState(c, rt, a.id) === 'connected');
+  if (!accs.length) return null;
+  const many = (x: string) => accs.filter((a) => a.currency === x).length;
+  const main = [...accs].sort((a, b) => many(b.currency) - many(a.currency))[0].currency;
+  const odd = accs.filter((a) => a.currency !== main);
+  if (odd.length) return { reason: `Not available. ${odd.map((a) => `${a.name} is in ${a.currency}`).join(', ')} and the other accounts are in ${main}.` };
+  const sum = (f: (a: Account) => number) => accs.reduce((n, a) => n + f(a), 0);
+  const realized = sum((a) => a.dayPnl ?? 0), open = sum((a) => a.equity - a.balance), opening = sum((a) => a.balance) - realized;
+  return { realized, open, opening, pct: opening ? ((realized + open) / opening) * 100 : 0, currency: main };
+}

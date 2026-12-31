@@ -12,6 +12,8 @@ export interface Account {
   balance: number;
   equity: number;
   currency: string;
+  /** Profit already in the balance since 00:00 */
+  dayPnl?: number;
   groupId: string | null;
   linkedSymbols: { instrument: string; symbol: string }[];
 }
@@ -22,15 +24,27 @@ export interface Group {
   collapsed?: boolean;
 }
 
+/** One step of a calendar rule. No symbols means all of them. */
+export interface RuleAction { kind: 'Flatten' | 'Block new orders' | 'Block all trades'; symbols: string[] }
+
+/** Dates are 2026-12-31 and times 14:30:00, in the time zone of Settings. */
 export interface CalendarRule {
   id: string;
   name: string;
   enabled: boolean;
   timing: 'range' | 'event' | 'at';
+  /** Time range only: every week on `days` instead of between two dates */
+  weekly?: boolean;
+  days: string[];
+  date?: string;
+  endDate?: string;
+  /** Start of the range, time of the event or time of the Flatten */
   start: string;
   end: string;
-  days: string[];
-  actions: ('Block · New orders' | 'Block · All trades' | 'Flatten')[];
+  /** Around an event: seconds on each side */
+  before?: number;
+  after?: number;
+  actions: RuleAction[];
 }
 
 export interface Destination { targetKey: string; mode: 'Mirror' | 'Multiplier' | 'Proportional'; factor: number }

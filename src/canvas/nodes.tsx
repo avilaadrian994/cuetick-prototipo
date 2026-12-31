@@ -1,11 +1,11 @@
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
 import type { NodeProps } from '@xyflow/react';
 import { ChevronDown } from 'lucide-react';
 import { useApp } from '../store/app';
 import { useCanvas } from './ctx';
 import { KindIcon } from './icons';
-import { accLabel, accState, autoPlatform, autoState, kindLabel, money } from '../store/logic';
+import { accLabel, accState, autoPlatform, autoState, groupReturn, kindLabel, money } from '../store/logic';
 import type { Account } from '../data/types';
 
 type D = { id: string };
@@ -56,7 +56,7 @@ function Balance({ acc }: { acc: Account }) {
   return <div className={`bal${d > 0 ? ' pos' : d < 0 ? ' neg' : ''}`}>{money(acc.equity, acc.currency)}</div>;
 }
 
-function AccountRow({ acc, groupId }: { acc: Account; groupId: string }) {
+function AccountRow({ acc }: { acc: Account }) {
   const ctx = useCanvas();
   const st = useApp((s) => accState(ctx.cfg, s.runtime, acc.id));
   const selection = useApp((s) => s.selection);
@@ -89,10 +89,12 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
   const update = useUpdateNodeInternals();
   const sig = accounts.map((a) => a.id).join(',') + (g?.collapsed ? 'c' : '');
   useEffect(() => { update(data.id); }, [sig, data.id, update]);
+  const day = useApp((s) => (ctx.editing ? null : JSON.stringify(groupReturn(ctx.cfg, s.runtime, data.id))));
+  const ret: ReturnType<typeof groupReturn> = day ? JSON.parse(day) : null;
+  const [open, setOpen] = useState(false);
   if (!g) return null;
   const key = `g:${g.id}`;
   const plats = [...new Set(accounts.map((a) => a.platform))];
-  const pct = accounts.length ? accounts.reduce((s, a) => s + (a.equity - a.balance), 0) / accounts.reduce((s, a) => s + a.balance, 0) * 100 : 0;
   let cls = `gn${selected ? ' sel' : ''}`;
   if (!selected && ctx.relatedKeys.has(key)) cls += ' rel';
   if (ctx.pendingNodes.has(g.id)) cls += ' pending';
@@ -100,7 +102,6 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
   const ad = ctx.accountDrag;
   if (ad) cls += ad.over === g.id ? ' tgt-over' : ad.valid.has(g.id) ? ' tgt-ok' : ' tgt-bad';
   const hdCls = ctx.linkTargets ? targetCls(key, ctx) : '';
-  const lt = ctx.linkTargets?.get(key);
   return (
     <div className={cls} data-drop-group={g.id}>
       <div className={`hd ${hdCls}`} style={hdCls === 'tgt-ok' ? { borderRadius: 8 } : undefined}>
@@ -111,15 +112,26 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
           <div className="gname">{g.name}</div>
           <div className="gsub">{plats.join(' + ') || 'Unknown'}</div>
         </div>
-        {!ctx.editing && accounts.length > 0 && <span className={`pill-tag ${pct >= 0 ? 'green' : 'red'}`}>{pct >= 0 ? '+' : ''}{pct.toFixed(2)} %</span>}
+        {ret && <button className={`pill-tag nodrag ret ${'reason' in ret ? '' : ret.pct >= 0 ? 'green' : 'red'}`} aria-expanded={open} aria-label="Today's return" onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{'reason' in ret ? '-' : `${ret.pct >= 0 ? '+' : ''}${ret.pct.toFixed(2)} %`}</button>}
         <button className="icon-btn nodrag" style={{ width: 26, height: 26 }} onClick={(e) => { e.stopPropagation(); edit((d) => { const x = d.groups.find((y) => y.id === g.id)!; x.collapsed = !x.collapsed; }); }} title={g.collapsed ? 'Expand' : 'Collapse'}>
           <ChevronDown size={16} strokeWidth={1} style={{ transform: g.collapsed ? undefined : 'rotate(180deg)' }} />
         </button>
       </div>
       {!g.collapsed && (
         <div className="rows">
-          {accounts.map((a) => <AccountRow key={a.id} acc={a} groupId={g.id} />)}
+          {accounts.map((a) => <AccountRow key={a.id} acc={a} />)}
           {accounts.length === 0 && <div className="empty-rows">{ctx.editing ? 'Drag accounts here' : 'No accounts'}</div>}
+        </div>
+      )}
+      {ret && open && (
+        <div className="day">
+          <b>Today's return</b>
+          {'reason' in ret ? <p>{ret.reason}</p> : <>
+            <div><span>Realized PnL</span><span>{`${ret.realized > 0 ? '+' : ''}${money(ret.realized, ret.currency)}`}</span></div>
+            <div><span>Change in open PnL</span><span>{`${ret.open > 0 ? '+' : ''}${money(ret.open, ret.currency)}`}</span></div>
+            <div><span>Opening balance</span><span>{money(ret.opening, ret.currency)}</span></div>
+            <p>Since 00:00 · Cuetick time zone</p>
+          </>}
         </div>
       )}
       {g.collapsed && <div className="help" style={{ padding: '0 10px 2px' }}>{accounts.length} accounts hidden</div>}
@@ -138,7 +150,6 @@ export const AccountNode = memo(({ data, selected }: NodeProps & { data: D }) =>
   cls += ' ' + targetCls(key, ctx);
   if (ctx.pendingNodes.has(acc.id)) cls += ' pending';
   if (ctx.accountDrag && ctx.accountDrag.accId !== acc.id) cls += ' dim';
-  const lt = ctx.linkTargets?.get(key);
   return (
     <div className={cls}>
       <span className={`tdot${st === 'connected' ? '' : st === 'reconnecting' || st === 'connecting' ? ' rec' : ' off'}`} />

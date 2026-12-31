@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { Config, Issue, Package, Runtime, XY, Automation, Account, AccountStatus, RunState, Ticket, Want } from '../data/types';
 import { sampleIssues, seedConfig, seedIssues, seedLayout, seedPackages, seedSince, seedRuntime, seedTickets } from '../data/seed';
 import { blockers, clone, samePkg, uid, canLink, diff, floating, isAlready } from './logic';
+import { oldRule, wallNow } from './rules';
 
 export type Mode = 'edition' | 'action';
 /** Personal note on the canvas (R51): no author, thread or replies. Attached to a node, x and y are relative to it. */
@@ -138,7 +139,7 @@ const syncEquity = (c: Config, tickets: Ticket[], ids: string[]) => c.accounts.f
 
 const H = 3_600_000;
 const seedNotes = (): Note[] => [
-  { id: 'n-demo1', x: 311, y: 4, nodeId: 'g-ic', text: 'Keep live-scalp in this group until the broker reconnects.', at: Date.now() - 3 * H },
+  { id: 'n-demo1', x: 311, y: 260, nodeId: 'g-ic', text: 'Keep live-scalp in this group until the broker reconnects.', at: Date.now() - 3 * H },
   { id: 'n-demo2', x: 210, y: 4, nodeId: 'cal-news', text: 'Bot paused during NFP, check the calendar rule.', at: Date.now() - 5 * H },
   { id: 'n-demo3', x: 311, y: 4, nodeId: 'solo-xau', text: 'Move solo-xau into the FTMO group before Friday.', at: Date.now() - 26 * H, resolvedAt: Date.now() - 2 * H },
 ];
@@ -261,7 +262,7 @@ export const useApp = create<State>()(
         set({ draft: future[0], future: future.slice(1), past: [...past, draft] });
       },
       addLink: (source, target) => {
-        const v = canLink(get().draft, source, target);
+        const v = canLink(get().draft, source, target, wallNow(get().settings.tz));
         if (!v.ok) return false;
         const id = uid('l');
         get().edit((d) => { d.links.push({ id, source, target }); });
@@ -349,7 +350,7 @@ export const useApp = create<State>()(
         get().toast({ tone: 'info', title: 'Changes discarded', detail: 'The canvas shows the applied configuration.' });
       },
       apply: async () => {
-        const errs = blockers(get().draft, get().applied, get().runtime, get().packages);
+        const errs = blockers(get().draft, get().applied, get().runtime, get().packages, wallNow(get().settings.tz));
         if (errs.length) {
           set({ applyError: errs.map((e) => e.text) });
           return;
@@ -410,7 +411,10 @@ export const useApp = create<State>()(
         return { tickets, ...everywhere(s, (c) => {
           hit.forEach((t) => {
             const a = c.accounts.find((x) => x.id === t.accountId);
-            if (a) a.balance = Math.round((a.balance + floating(t) - floating({ ...t, volume: rest(t) })) * 100) / 100;
+            if (!a) return;
+            const made = floating(t) - floating({ ...t, volume: rest(t) });
+            a.balance = Math.round((a.balance + made) * 100) / 100;
+            a.dayPnl = Math.round(((a.dayPnl ?? 0) + made) * 100) / 100;
           });
           syncEquity(c, tickets, hit.map((t) => t.accountId));
         }) };
@@ -438,7 +442,10 @@ export const useApp = create<State>()(
       merge: (saved, cur) => {
         const p = (saved ?? {}) as Partial<State> & { comments?: OldThread[] };
         const { comments, ...rest } = p;
-        [p.applied, p.draft].forEach((c) => c?.automations.forEach(oldBot));
+        [p.applied, p.draft].forEach((c) => {
+          c?.automations.forEach((x) => { oldBot(x); x.rules?.forEach(oldRule); });
+          c?.accounts.forEach((x) => { x.dayPnl ??= seedConfig.accounts.find((y) => y.id === x.id)?.dayPnl; });
+        });
         return { ...cur, ...rest, notes: p.notes ?? (comments ? fromComments(comments) : cur.notes) };
       },
       // a connection attempt does not survive a reload: finish it

@@ -1,3 +1,4 @@
+import { schedule } from '../store/rules';
 import { useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { Globe, Send, SunMoon, Sun, Moon, Monitor } from 'lucide-react';
@@ -50,7 +51,7 @@ function TimeZone() {
           <h3>Change to {pending}?</h3>
           <p className="sub">Calendar rules keep their local times, so they will run at a different moment than today ({cur[1]} to {ZONES.find((z) => z[0] === pending)?.[1]}). The Dashboard regroups past days by the new local dates.</p>
           {rules.length ? <div className="sec-title" style={{ marginTop: 4 }}>Affected rules</div> : <p className="help">No calendar rules are affected.</p>}
-          {rules.map(({ c, r }) => <div key={r.id} className="kv" style={{ borderBottom: '1px solid var(--line)' }}><span>{c.name} · {r.name}</span><span>{r.days.join(', ')} {r.start}{r.timing !== 'at' && ` to ${r.end}`}</span></div>)}
+          {rules.map(({ c, r }) => <div key={r.id} className="kv" style={{ borderBottom: '1px solid var(--line)' }}><span>{c.name} · {r.name}</span><span>{schedule(r).join(' ')}</span></div>)}
           <div className="actions"><button className="btn" onClick={() => setPending(null)}>Cancel</button><button className="btn dark" onClick={() => { s.setSettings((x) => { x.tz = pending; }); s.toast({ tone: 'success', title: 'Time zone changed', detail: `${pending}. Calendars and Dashboard now use it.` }); setPending(null); }}>Change time zone</button></div>
         </Modal>
       )}
