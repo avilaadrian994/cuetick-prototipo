@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useApp } from '../store/app';
-import { reachedAccounts } from '../store/logic';
+import { autoState, reachedAccounts } from '../store/logic';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const toMin = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -48,7 +48,7 @@ export function CalendarDock() {
   const [showDisabled, setShowDisabled] = useState(false);
   const [onlyCal, setOnlyCal] = useState<string>('all');
   const [picked, setPicked] = useState<string | null>(null);
-  const items = cals.filter((c) => onlyCal === 'all' || c.id === onlyCal).flatMap((c) => (c.rules ?? []).filter((r) => showDisabled || (r.enabled && s.runtime.automations[c.id] === 'enabled')).flatMap((r) => r.days.map((d) => ({ c, r, d }))));
+  const items = cals.filter((c) => onlyCal === 'all' || c.id === onlyCal).flatMap((c) => (c.rules ?? []).filter((r) => showDisabled || (r.enabled && autoState(cfg, s.runtime, c.id) === 'enabled')).flatMap((r) => r.days.map((d) => ({ c, r, d }))));
   const sel = items.find((i) => `${i.c.id}-${i.r.id}-${i.d}` === picked);
   const H0 = 6 * 60, H1 = 23 * 60;
   // Blocks are at least 18 px tall, so a short rule takes more time on screen than it lasts: overlap uses what is drawn.

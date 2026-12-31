@@ -3,7 +3,7 @@ import { useBp } from '../shell/useBp';
 import { ChevronDown, ChevronRight, ChevronUp, Loader2, Search, X } from 'lucide-react';
 import { useReactFlow } from '@xyflow/react';
 import { KindIcon } from './icons';
-import { kindLabel } from '../store/logic';
+import { accState, autoState, kindLabel } from '../store/logic';
 import { useApp } from '../store/app';
 import type { Change, Conflict } from '../store/logic';
 import { Inspector } from './Inspector';
@@ -114,11 +114,11 @@ function Overview({ collapsed, onToggle }: { collapsed: boolean; onToggle: () =>
   const s = useApp();
   const cfg = s.mode === 'edition' ? s.draft : s.applied;
   const rt = s.runtime;
-  const conn = cfg.accounts.filter((a) => rt.accounts[a.id] === 'connected').length;
+  const conn = cfg.accounts.filter((a) => accState(cfg, rt, a.id) === 'connected').length;
   const bots = cfg.automations.filter((a) => a.kind === 'bot');
   const sigs = cfg.automations.filter((a) => a.kind === 'signal');
-  const disc = cfg.accounts.filter((a) => rt.accounts[a.id] === 'disconnected');
-  const failed = bots.filter((b) => rt.automations[b.id] === 'failed');
+  const disc = cfg.accounts.filter((a) => accState(cfg, rt, a.id) === 'disconnected');
+  const failed = bots.filter((b) => autoState(cfg, rt, b.id) === 'failed');
   return (
     <div className={`overview${collapsed ? ' collapsed' : ''}`}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: collapsed ? '0 0 0 2px' : '0 0 12px 2px' }}>
@@ -130,8 +130,8 @@ function Overview({ collapsed, onToggle }: { collapsed: boolean; onToggle: () =>
         <div className="cell"><div className="l">Accounts</div><div className="v">{cfg.accounts.length}</div></div>
         <div className="cell"><div className="l">Connected</div><div className="v">{conn} <small>/ {cfg.accounts.length}</small></div></div>
         <div className="cell"><div className="l">Automations</div><div className="v">{cfg.automations.length}</div></div>
-        <div className="cell"><div className="l">Bots running</div><div className="v">{bots.filter((b) => rt.automations[b.id] === 'running').length} <small>/ {bots.length}</small></div></div>
-        <div className="cell"><div className="l">Signals</div><div className="v">{sigs.filter((b) => rt.automations[b.id] === 'enabled').length} <small>/ {sigs.length}</small></div></div>
+        <div className="cell"><div className="l">Bots running</div><div className="v">{bots.filter((b) => autoState(cfg, rt, b.id) === 'running').length} <small>/ {bots.length}</small></div></div>
+        <div className="cell"><div className="l">Signals</div><div className="v">{sigs.filter((b) => autoState(cfg, rt, b.id) === 'enabled').length} <small>/ {sigs.length}</small></div></div>
       </div>}
       {(disc.length > 0 || failed.length > 0) && (
         <button className="attn" style={{ border: 0, width: '100%', textAlign: 'left', marginTop: collapsed ? 10 : undefined }} onClick={() => s.select({ kind: 'node', id: (failed[0] ?? disc[0]).id })}>

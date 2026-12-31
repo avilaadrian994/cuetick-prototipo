@@ -1,4 +1,4 @@
-import type { Config, Runtime, XY } from './types';
+import type { Config, Runtime, Ticket, XY } from './types';
 
 export const seedConfig: Config = {
   groups: [
@@ -59,4 +59,29 @@ export const botPackages: Record<string, string[]> = {
   'XAU Replicator': ['1.3.2', '1.4.0', '1.5.0'],
   'Swing Bot': ['2.0.0', '2.1.0'],
   'Mean Reversion': ['0.9.0'],
+};
+
+/** Simulated market: Bid, Ask and the value of one price unit for one lot. */
+export const market: Record<string, { bid: number; ask: number; size: number; digits: number }> = {
+  'XAU/USD': { bid: 2649.4, ask: 2649.6, size: 100, digits: 2 },
+  'EUR/USD': { bid: 1.0842, ask: 1.0843, size: 100000, digits: 5 },
+  'GBP/USD': { bid: 1.271, ask: 1.2712, size: 100000, digits: 5 },
+  NAS100: { bid: 21450, ask: 21451, size: 1, digits: 1 },
+  US30: { bid: 43210, ask: 43212, size: 1, digits: 1 },
+};
+
+/** What is open at the broker. Trade Station, Account and Danger Zone all read it. The floating PnL matches equity - balance of seedConfig. */
+export const seedTickets = (): Ticket[] => {
+  const today = (h: number, m: number) => new Date().setHours(h, m, 0, 0);
+  const xau = { instrument: 'XAU/USD', side: 'Buy' as const };
+  return [
+    { ...xau, id: 't1', op: 'op1', number: 48213901, accountId: 'ftmo-01', symbol: 'XAUUSD', volume: 0.5, entry: 2641.2, sl: 2632, tp: 2664, origin: 'bot', originName: 'XAU Replicator', at: today(9, 31) },
+    { ...xau, id: 't2', op: 'op1', number: 48213902, accountId: 'ftmo-03', symbol: 'XAUUSD', volume: 0.2, entry: 2641.9, sl: 2632, tp: 2664, origin: 'bot', originName: 'XAU Replicator', at: today(9, 31) },
+    { ...xau, id: 't3', op: 'op1', number: 71150344, accountId: 'live-main', symbol: 'XAUUSD.a', volume: 1.6, entry: 2641.65, sl: 2632, tp: 2664, origin: 'bot', originName: 'XAU Replicator', at: today(9, 31) },
+    { ...xau, id: 't4', op: 'op2', number: 48213955, accountId: 'ftmo-02', symbol: 'XAUUSD', volume: 0.2, entry: 2658.4, origin: 'external', at: today(8, 12) },
+    { ...xau, id: 't5', op: 'op3', number: 71150361, accountId: 'live-swing', symbol: 'XAUUSD.a', volume: 0.4, entry: 2641.4, sl: 2630, origin: 'signal', originName: 'TradingView alerts', at: today(9, 47) },
+    { ...xau, id: 't6', op: 'op4', number: 30558127, accountId: 'solo-xau', symbol: 'XAUUSD', volume: 0.1, entry: 2638.4, sl: 2630, tp: 2660, origin: 'station', originName: 'Buy at NY open', at: today(9, 30) },
+    { id: 't7', op: 'op5', number: 71150402, accountId: 'live-main', instrument: 'XAU/USD', symbol: 'XAUUSD.a', side: 'Sell', volume: 0.5, entry: 2668, sl: 2675, tp: 2650, origin: 'signal', originName: 'TradingView alerts', at: today(9, 52), pending: { type: 'Limit', expiry: 'GTC' } },
+    { id: 't8', op: 'op5', number: 71150403, accountId: 'live-swing', instrument: 'XAU/USD', symbol: 'XAUUSD.a', side: 'Sell', volume: 0.3, entry: 2668, sl: 2675, tp: 2650, origin: 'signal', originName: 'TradingView alerts', at: today(9, 52), pending: { type: 'Limit', expiry: 'GTC' } },
+  ];
 };

@@ -1,6 +1,6 @@
 export type Platform = 'MT5' | 'OANDA';
 export type AutoKind = 'bot' | 'signal' | 'calendar' | 'station';
-export type AccountStatus = 'connected' | 'reconnecting' | 'disconnected';
+export type AccountStatus = 'connected' | 'connecting' | 'reconnecting' | 'disconnected';
 
 export interface Account {
   id: string;
@@ -64,6 +64,32 @@ export interface Config {
   accounts: Account[];
   automations: Automation[];
   links: Link[];
+  /** Draft only: state each element will have after Apply (Start, Stop, Enable, Connect...). Never present in the applied configuration. */
+  want?: Record<string, Want>;
+}
+
+export type Want = 'connected' | 'disconnected' | 'running' | 'stopped' | 'enabled' | 'disabled';
+
+export type OriginKind = 'station' | 'bot' | 'signal' | 'external';
+
+/** One ticket at the broker: an open position or a pending order. Tickets sharing `op` belong to the same trade. */
+export interface Ticket {
+  id: string;
+  op: string;
+  number: number;
+  accountId: string;
+  instrument: string;
+  symbol: string;
+  side: 'Buy' | 'Sell';
+  volume: number;
+  entry: number;
+  sl?: number;
+  tp?: number;
+  origin: OriginKind;
+  originName?: string;
+  at: number;
+  /** Only pending orders carry it */
+  pending?: { type: 'Limit' | 'Stop' | 'Stop Limit'; limit?: number; expiry: string };
 }
 
 export type RunState = 'stopped' | 'running' | 'failed' | 'enabled' | 'disabled';

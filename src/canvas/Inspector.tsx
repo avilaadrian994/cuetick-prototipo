@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Copy, Plus, Trash2, X, Upload, Loader2, Check } from 'lucide-react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useApp } from '../store/app';
-import { accountsOf, autoPlatform, groupPlatform, kindLabel, money, reachedAccounts, splitKey, targetName, targetPlatform } from '../store/logic';
+import { accLabel, accState, accountsOf, autoPlatform, autoState, groupPlatform, kindLabel, money, reachedAccounts, splitKey, targetName, targetPlatform } from '../store/logic';
 import type { Account, Automation, CalendarRule, Config, Group, Link } from '../data/types';
 import { botPackages } from '../data/seed';
 import { Modal } from '../ui/Modal';
@@ -28,7 +28,7 @@ function TextField({ label, value, onCommit, error, help, mono, readOnly, type }
   );
 }
 
-const stDot = (st?: string) => (st === 'connected' || st === 'running' || st === 'enabled' ? 'green' : st === 'reconnecting' ? 'amber' : st === 'failed' ? 'red' : 'gray');
+const stDot = (st?: string) => (st === 'connected' || st === 'running' || st === 'enabled' ? 'green' : st === 'reconnecting' || st === 'connecting' ? 'amber' : st === 'failed' ? 'red' : 'gray');
 const cap = (x?: string) => (x ? x[0].toUpperCase() + x.slice(1) : '');
 const seeded = (id: string, mod: number) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % mod;
 
@@ -101,7 +101,7 @@ function LinkPanel({ l, cfg, editing }: { l: Link; cfg: Config; editing: boolean
         {t === 'g' && <p className="help" style={{ margin: '6px 0 0' }}>A link to the header reaches every member, including accounts added later.</p>}
       </Sec>
       <Sec title={`Accounts · ${accs.length}`}>
-        {accs.map((a) => <div key={a.id} className="kv"><span className="row"><span className={`dot ${stDot(s.runtime.accounts[a.id])}`} />{a.name}</span><span>{a.server}</span></div>)}
+        {accs.map((a) => <div key={a.id} className="kv"><span className="row"><span className={`dot ${stDot(accState(cfg, s.runtime, a.id))}`} />{a.name}</span><span>{a.server}</span></div>)}
         {!accs.length && <p className="help">The group is empty: zero recipients for now.</p>}
       </Sec>
       {editing && <div className="sec"><button className="btn danger" style={{ width: '100%' }} onClick={() => s.removeLink(l.id)}><Trash2 size={15} strokeWidth={1} />Remove link</button></div>}
@@ -112,7 +112,7 @@ function LinkPanel({ l, cfg, editing }: { l: Link; cfg: Config; editing: boolean
 /* ---------------- Account ---------------- */
 function AccountPanel({ a, cfg, editing }: { a: Account; cfg: Config; editing: boolean }) {
   const s = useApp();
-  const st = s.runtime.accounts[a.id] ?? 'disconnected';
+  const st = accState(cfg, s.runtime, a.id);
   const group = cfg.groups.find((g) => g.id === a.groupId);
   const isNew = !s.applied.accounts.some((x) => x.id === a.id);
   const autos = cfg.links.filter((l) => l.target === `a:${a.id}` || (a.groupId && l.target === `g:${a.groupId}`)).map((l) => ({ l, au: cfg.automations.find((x) => x.id === l.source)! })).filter((x) => x.au);
@@ -121,17 +121,17 @@ function AccountPanel({ a, cfg, editing }: { a: Account; cfg: Config; editing: b
   const control = (
     <Sec title="Connection" first={!editing}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="row" style={{ fontSize: 13 }}><span className={`dot ${stDot(st)}`} />{cap(st)}{st === 'disconnected' && a.id === 'live-scalp' && <span className="help">· terminal not responding</span>}</span>
-        {isNew ? <span className="help">Apply first</span> : st === 'disconnected'
-          ? <button className="btn green sm" onClick={() => s.connectAccount(a.id)}>Connect</button>
-          : <button className="btn danger sm" onClick={() => s.setAccountStatus(a.id, 'disconnected')}>Disconnect</button>}
+        <span className="row" style={{ fontSize: 13 }}><span className={`dot ${stDot(st)}`} />{accLabel[st]}{!editing && st === 'disconnected' && a.id === 'live-scalp' && <span className="help">· terminal not responding</span>}</span>
+        {isNew ? <button className="btn green sm" disabled title="It connects on its own when you press Apply">Connect</button> : st === 'disconnected'
+          ? <button className="btn green sm" onClick={() => s.setWanted([a.id], 'connected')}>Connect</button>
+          : <button className="btn danger sm" onClick={() => s.setWanted([a.id], 'disconnected')}>Disconnect</button>}
       </div>
-      <p className="help" style={{ margin: '8px 0 0' }}>{editing ? 'Acts right away on the applied account.' : 'Disconnect cancels retries and keeps positions and pending orders at the broker.'}</p>
+      <p className="help" style={{ margin: '8px 0 0' }}>{editing ? (isNew ? 'It connects on its own when you press Apply.' : 'Changes wait for Apply.') : 'Disconnect cancels retries and keeps positions and pending orders at the broker.'}</p>
     </Sec>
   );
   return (
     <>
-      <Head k={`Account · ${a.platform}`} name={a.name} dot={stDot(st)} status={<>{cap(st)} <span style={{ color: 'var(--muted)' }}>· {group ? group.name : 'No group'}</span></>} />
+      <Head k={`Account · ${a.platform}`} name={a.name} dot={stDot(st)} status={<>{accLabel[st]} <span style={{ color: 'var(--muted)' }}>· {group ? group.name : 'No group'}</span></>} />
       {editing ? (
         <>
           <Sec title="General" first>
@@ -161,8 +161,8 @@ function AccountPanel({ a, cfg, editing }: { a: Account; cfg: Config; editing: b
             {st === 'connected' ? (<>
               <div className="kv"><span>Balance</span><span>{money(a.balance, a.currency)}</span></div>
               <div className="kv"><span>Equity</span><span>{money(a.equity, a.currency)}</span></div>
-              <div className="kv"><span>Open positions</span><span>{seeded(a.id, 4)}</span></div>
-              <div className="kv"><span>Pending orders</span><span>{seeded(a.id + 'o', 3)}</span></div>
+              <div className="kv"><span>Open positions</span><span>{s.tickets.filter((t) => t.accountId === a.id && !t.pending).length}</span></div>
+              <div className="kv"><span>Pending orders</span><span>{s.tickets.filter((t) => t.accountId === a.id && t.pending).length}</span></div>
             </>) : <p className="help">Last known balance {money(a.balance, a.currency)}. Connect to see live data.</p>}
           </Sec>
         </>
@@ -170,7 +170,7 @@ function AccountPanel({ a, cfg, editing }: { a: Account; cfg: Config; editing: b
       <Sec title="Automations reaching it">
         {autos.map(({ l, au }) => (
           <button key={l.id} className="kv" style={{ width: '100%', border: 0, background: 'none', padding: '5px 0' }} onClick={() => s.select({ kind: 'edge', id: l.id })}>
-            <span className="row"><span className={`dot ${stDot(s.runtime.automations[au.id])}`} />{au.name}</span><span>{kindLabel[au.kind]} · {l.target.startsWith('g:') ? 'via group' : 'direct'}</span>
+            <span className="row"><span className={`dot ${stDot(autoState(cfg, s.runtime, au.id))}`} />{au.name}</span><span>{kindLabel[au.kind]} · {l.target.startsWith('g:') ? 'via group' : 'direct'}</span>
           </button>
         ))}
         {!autos.length && <p className="help">Nothing reaches this account yet. In Edition, drag from an automation handle to link it.</p>}
@@ -213,14 +213,17 @@ function GroupPanel({ g, cfg, editing }: { g: Group; cfg: Config; editing: boole
   const [results, setResults] = useState<{ name: string; ok: boolean; why?: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const isNew = !s.applied.groups.some((x) => x.id === g.id);
+  const off = members.filter((m) => accState(cfg, s.runtime, m.id) === 'disconnected' && s.applied.accounts.some((x) => x.id === m.id));
+  const on = members.filter((m) => accState(cfg, s.runtime, m.id) !== 'disconnected');
   const all = async (connect: boolean) => {
+    s.setWanted((connect ? off : on).map((m) => m.id), connect ? 'connected' : 'disconnected');
+    if (editing) return; // waits for Apply, with no results
     setBusy(true); setResults(null);
-    members.forEach((m) => (connect ? s.connectAccount(m.id) : s.setAccountStatus(m.id, 'disconnected')));
     await new Promise((r) => setTimeout(r, connect ? 1700 : 500));
     setBusy(false);
     setResults(members.map((m) => ({ name: m.name, ok: true, why: connect ? 'Connected' : 'Disconnected' })));
   };
-  const connected = members.filter((m) => s.runtime.accounts[m.id] === 'connected').length;
+  const connected = members.filter((m) => accState(cfg, s.runtime, m.id) === 'connected').length;
   return (
     <>
       <Head k="Group" name={g.name} status={<span style={{ color: 'var(--text2)' }}>{members.length} accounts · {plat} · {connected}/{members.length} connected</span>} />
@@ -234,15 +237,15 @@ function GroupPanel({ g, cfg, editing }: { g: Group; cfg: Config; editing: boole
       )}
       <Sec title="Group connection" first={!editing}>
         <div className="row" style={{ gap: 8 }}>
-          <button className="btn green sm" disabled={busy || isNew || !members.length} onClick={() => all(true)}>{busy ? <Loader2 size={13} className="spin" /> : null}Connect all</button>
-          <button className="btn danger sm" disabled={busy || isNew || !members.length} onClick={() => all(false)}>Disconnect all</button>
+          <button className="btn green sm" disabled={busy || isNew || !off.length} onClick={() => all(true)}>{busy ? <Loader2 size={13} className="spin" /> : null}Connect all</button>
+          <button className="btn danger sm" disabled={busy || isNew || !on.length} onClick={() => all(false)}>Disconnect all</button>
         </div>
-        {results && <div style={{ marginTop: 10 }}>{results.map((r) => <div key={r.name} className="kv"><span className="row"><Check size={13} color="var(--green)" />{r.name}</span><span>{r.why}</span></div>)}</div>}
+        {!editing && results && <div style={{ marginTop: 10 }}>{results.map((r) => <div key={r.name} className="kv"><span className="row"><Check size={13} color="var(--green)" />{r.name}</span><span>{r.why}</span></div>)}</div>}
       </Sec>
       <Sec title={`Accounts · ${members.length}`}>
         {members.map((m) => (
           <button key={m.id} className="kv" style={{ width: '100%', border: 0, background: 'none', padding: '5px 0' }} onClick={() => s.select({ kind: 'node', id: m.id })}>
-            <span className="row"><span className={`dot ${stDot(s.runtime.accounts[m.id])}`} />{m.name}</span><span>{s.runtime.accounts[m.id] === 'connected' ? money(m.balance, m.currency) : cap(s.runtime.accounts[m.id])}</span>
+            <span className="row"><span className={`dot ${stDot(accState(cfg, s.runtime, m.id))}`} />{m.name}</span><span>{accState(cfg, s.runtime, m.id) === 'connected' ? money(m.balance, m.currency) : accLabel[accState(cfg, s.runtime, m.id)]}</span>
           </button>
         ))}
         {!members.length && <p className="help">Empty group. It keeps its links and has zero recipients. Drag accounts onto it.</p>}
@@ -250,7 +253,7 @@ function GroupPanel({ g, cfg, editing }: { g: Group; cfg: Config; editing: boole
       <Sec title={`Linked automations · ${links.length}`}>
         {links.map(({ l, au }) => (
           <button key={l.id} className="kv" style={{ width: '100%', border: 0, background: 'none', padding: '5px 0' }} onClick={() => s.select({ kind: 'edge', id: l.id })}>
-            <span className="row"><span className={`dot ${stDot(s.runtime.automations[au.id])}`} />{au.name}</span><span>{kindLabel[au.kind]}</span>
+            <span className="row"><span className={`dot ${stDot(autoState(cfg, s.runtime, au.id))}`} />{au.name}</span><span>{kindLabel[au.kind]}</span>
           </button>
         ))}
         {!links.length && <p className="help">No automation is linked to the header.</p>}
@@ -268,7 +271,7 @@ function GroupPanel({ g, cfg, editing }: { g: Group; cfg: Config; editing: boole
 /* ---------------- Automations ---------------- */
 function AutoPanel({ a, cfg, editing }: { a: Automation; cfg: Config; editing: boolean }) {
   const s = useApp();
-  const st = s.runtime.automations[a.id];
+  const st = autoState(cfg, s.runtime, a.id);
   const isNew = !s.applied.automations.some((x) => x.id === a.id);
   const plat = autoPlatform(cfg, a);
   const reach = reachedAccounts(cfg, a.id);
@@ -281,10 +284,10 @@ function AutoPanel({ a, cfg, editing }: { a: Automation; cfg: Config; editing: b
     if (a.kind === 'bot') return (
       <Sec title="Control" first={!editing}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <span className="help">{editing ? 'Acts right away on the applied bot.' : st === 'failed' ? 'Fatal error: XAUUSD symbol missing on ftmo-02.' : `Runs in ${a.executionMode}.`}</span>
-          {isNew ? <span className="help">Apply first</span> : st === 'running'
-            ? <button className="btn danger sm" onClick={() => s.setAutoState(a.id, 'stopped')}>Stop</button>
-            : <button className="btn green sm" onClick={() => { s.setAutoState(a.id, 'running'); s.toast({ tone: 'success', title: `${a.name} started`, detail: `${a.executionMode} on ${reach.length} accounts.` }); }}>Start</button>}
+          <span className="help">{editing ? 'Changes wait for Apply.' : st === 'failed' ? 'Fatal error: XAUUSD symbol missing on ftmo-02.' : `Runs in ${a.executionMode}.`}</span>
+          {st === 'running'
+            ? <button className="btn danger sm" onClick={() => s.setWanted([a.id], 'stopped')}>Stop</button>
+            : <button className="btn green sm" onClick={() => { s.setWanted([a.id], 'running'); if (!editing) s.toast({ tone: 'success', title: `${a.name} started`, detail: `${a.executionMode} on ${reach.length} accounts.` }); }}>Start</button>}
         </div>
       </Sec>
     );
@@ -293,11 +296,10 @@ function AutoPanel({ a, cfg, editing }: { a: Automation; cfg: Config; editing: b
       <Sec title="State" first={!editing}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span className="row" style={{ fontSize: 13 }}><span className={`dot ${stDot(st)}`} />{cap(st)}</span>
-          {isNew ? <span className="help">Apply first</span>
-            : <button className={`switch${st === 'enabled' ? ' on' : ''}`} disabled={blockedSignal} title={blockedSignal ? 'Link it to accounts first: platform is Unknown' : undefined}
-                onClick={() => s.setAutoState(a.id, st === 'enabled' ? 'disabled' : 'enabled')} />}
+          {<button className={`switch${st === 'enabled' ? ' on' : ''}`} disabled={blockedSignal} title={blockedSignal ? 'Link it to accounts first: platform is Unknown' : undefined}
+                onClick={() => s.setWanted([a.id], st === 'enabled' ? 'disabled' : 'enabled')} />}
         </div>
-        <p className="help" style={{ margin: '8px 0 0' }}>{blockedSignal ? 'Platform Unknown: the signal stays disabled until it reaches an account.' : 'Enable / Disable acts right away on the applied configuration.'}</p>
+        <p className="help" style={{ margin: '8px 0 0' }}>{blockedSignal ? 'Platform Unknown: the signal stays disabled until it reaches an account.' : editing ? 'Changes wait for Apply.' : 'Changes apply immediately.'}</p>
       </Sec>
     );
   })();
@@ -308,7 +310,7 @@ function AutoPanel({ a, cfg, editing }: { a: Automation; cfg: Config; editing: b
       {editing && (
         <Sec title="General" first>
           <TextField label="Name" value={a.name} error={dupName(cfg, a.kind, a.id, a.name)} onCommit={(v) => upd((x) => { x.name = v; })} />
-          {a.kind === 'bot' && <BotPackage a={a} upd={upd} running={st === 'running'} />}
+          {a.kind === 'bot' && <BotPackage a={a} upd={upd} running={s.runtime.automations[a.id] === 'running'} />}
           {a.kind === 'signal' && (<>
             <div className="kv"><span>Input</span><span>HTTP</span></div>
             <div className="kv"><span>Platform</span><span>{plat} <span className="help">· deduced</span></span></div>
@@ -427,9 +429,10 @@ function CalendarRules({ a, editing, upd }: { a: Automation; editing: boolean; u
   const [form, setForm] = useState<CalendarRule | null>(null);
   const rules = a.rules ?? [];
   const toggle = (r: CalendarRule) => {
-    // Enable/Disable acts right away on the applied config, from both modes
-    const flip = (c: Config) => ({ ...c, automations: c.automations.map((x) => x.id === a.id ? { ...x, rules: x.rules?.map((y) => y.id === r.id ? { ...y, enabled: !y.enabled } : y) } : x) });
-    useApp.setState((st) => ({ applied: flip(st.applied), draft: flip(st.draft) }));
+    const enabled = !r.enabled;
+    const put = (x?: Automation) => { const y = x?.rules?.find((z) => z.id === r.id); if (y) y.enabled = enabled; };
+    if (editing) upd(put); // waits for Apply
+    else s.patchLive((c) => put(c.automations.find((x) => x.id === a.id)));
   };
   const save = (r: CalendarRule) => {
     if (editing) upd((x) => { const i = x.rules!.findIndex((y) => y.id === r.id); if (i >= 0) x.rules![i] = r; else x.rules!.push(r); });

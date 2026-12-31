@@ -5,7 +5,7 @@ import '@xyflow/react/dist/style.css';
 import './canvas.css';
 import { CalendarDays } from 'lucide-react';
 import { useApp } from '../store/app';
-import { canLink, conflicts, diff, splitKey, groupPlatform } from '../store/logic';
+import { autoState, canLink, conflicts, diff, splitKey, groupPlatform } from '../store/logic';
 import type { Validity } from '../store/logic';
 import { CanvasCtx } from './ctx';
 import type { CanvasCtxValue } from './ctx';
@@ -113,14 +113,14 @@ function CanvasInner() {
   }, [s.draft]);
 
   const blockersFor = useCallback((accId: string, groupId: string | null) => {
-    const d = useApp.getState().draft; const rt = useApp.getState().runtime.automations;
+    const d = useApp.getState().draft; const rt = useApp.getState().runtime;
     const acc = d.accounts.find((a) => a.id === accId)!;
     const groups = [acc.groupId, groupId].filter(Boolean).map((g) => `g:${g}`);
     const ids = new Set<string>();
     d.links.forEach((l) => {
       if (!groups.includes(l.target)) return;
       const a = d.automations.find((x) => x.id === l.source);
-      if (a && (a.kind === 'bot' || a.kind === 'signal') && (rt[a.id] === 'running' || rt[a.id] === 'enabled')) ids.add(a.id);
+      if (a && (a.kind === 'bot' || a.kind === 'signal') && ['running', 'enabled'].includes(autoState(d, rt, a.id))) ids.add(a.id);
     });
     return [...ids];
   }, []);
@@ -401,16 +401,15 @@ function CanvasInner() {
           <div style={{ display: 'grid', gap: 6 }}>
             {movePrompt.blockers.map((id) => { const a = s.draft.automations.find((x) => x.id === id)!; return (
               <div key={id} className="row" style={{ background: 'var(--soft2)', borderRadius: 8, padding: '10px 12px', fontSize: 13 }}>
-                <KindIcon kind={a.kind} size={16} /><span style={{ fontWeight: 500 }}>{a.name}</span><span className="help" style={{ marginLeft: 'auto' }}>{s.runtime.automations[id]}</span>
+                <KindIcon kind={a.kind} size={16} /><span style={{ fontWeight: 500 }}>{a.name}</span><span className="help" style={{ marginLeft: 'auto' }}>{autoState(s.draft, s.runtime, id)}</span>
               </div>); })}
           </div>
           <div className="actions">
             <button className="btn" onClick={() => setMovePrompt(null)}>Cancel</button>
             <button className="btn dark" onClick={() => {
-              movePrompt.blockers.forEach((id) => { const a = s.draft.automations.find((x) => x.id === id)!; s.setAutoState(id, a.kind === 'bot' ? 'stopped' : 'disabled'); });
-              s.moveAccount(movePrompt.accId, movePrompt.groupId, movePrompt.at);
+              s.moveAccount(movePrompt.accId, movePrompt.groupId, movePrompt.at, movePrompt.blockers);
               s.select({ kind: 'node', id: movePrompt.accId });
-              s.toast({ tone: 'info', title: `Stopped ${movePrompt.blockers.length} and moved the account`, detail: 'The move stays in the draft until you press Apply.' });
+              s.toast({ tone: 'info', title: 'Account moved in the draft', detail: `${movePrompt.blockers.length === 1 ? 'The automation stops' : `The ${movePrompt.blockers.length} automations stop`} when you press Apply.` });
               setMovePrompt(null);
             }}>Stop {movePrompt.blockers.length} and move</button>
           </div>

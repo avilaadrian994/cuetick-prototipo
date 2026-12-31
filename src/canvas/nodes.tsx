@@ -5,7 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { useApp } from '../store/app';
 import { useCanvas } from './ctx';
 import { KindIcon } from './icons';
-import { autoPlatform, kindLabel, money } from '../store/logic';
+import { accLabel, accState, autoPlatform, autoState, kindLabel, money } from '../store/logic';
 import type { Account } from '../data/types';
 
 type D = { id: string };
@@ -22,7 +22,7 @@ function targetCls(key: string, ctx: ReturnType<typeof useCanvas>) {
 export const AutomationNode = memo(({ data, selected }: NodeProps & { data: D }) => {
   const ctx = useCanvas();
   const a = ctx.cfg.automations.find((x) => x.id === data.id);
-  const st = useApp((s) => s.runtime.automations[data.id]);
+  const st = useApp((s) => autoState(ctx.cfg, s.runtime, data.id));
   if (!a) return null;
   const on = st === 'running' || st === 'enabled';
   const plat = autoPlatform(ctx.cfg, a);
@@ -48,7 +48,7 @@ export const AutomationNode = memo(({ data, selected }: NodeProps & { data: D })
 
 function AccountRow({ acc, groupId }: { acc: Account; groupId: string }) {
   const ctx = useCanvas();
-  const st = useApp((s) => s.runtime.accounts[acc.id] ?? 'disconnected');
+  const st = useApp((s) => accState(ctx.cfg, s.runtime, acc.id));
   const selection = useApp((s) => s.selection);
   const select = useApp((s) => s.select);
   const key = `a:${acc.id}`;
@@ -63,13 +63,13 @@ function AccountRow({ acc, groupId }: { acc: Account; groupId: string }) {
     <div className={`${cls} nodrag`}
       onClick={(e) => { e.stopPropagation(); select({ kind: 'node', id: acc.id }); }}
       onPointerDown={(e) => { if (ctx.editing && e.button === 0) ctx.startAccountDrag(acc.id, e); }}>
-      <span className={`tdot${st === 'connected' ? '' : st === 'reconnecting' ? ' rec' : ' off'}`} />
+      <span className={`tdot${st === 'connected' ? '' : st === 'reconnecting' || st === 'connecting' ? ' rec' : ' off'}`} />
       <Handle type="target" position={Position.Left} id={key} className="hit" isConnectableStart={false} />
       <div style={{ minWidth: 0 }}>
         <div className="an1">{acc.name}</div>
         <div className="an2">{acc.platform} · {acc.server}</div>
       </div>
-      <div className="bal">{st === 'connected' ? money(acc.balance, acc.currency) : st === 'reconnecting' ? 'Reconnecting…' : 'Disconnected'}</div>
+      <div className="bal">{st === 'connected' ? money(acc.balance, acc.currency) : accLabel[st]}</div>
     </div>
   );
 }
@@ -78,14 +78,14 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
   const ctx = useCanvas();
   const g = ctx.cfg.groups.find((x) => x.id === data.id);
   const accounts = ctx.cfg.accounts.filter((a) => a.groupId === data.id);
-  const runtime = useApp((s) => s.runtime.accounts);
+  const runtime = useApp((s) => s.runtime);
   const edit = useApp((s) => s.edit);
   const update = useUpdateNodeInternals();
   const sig = accounts.map((a) => a.id).join(',') + (g?.collapsed ? 'c' : '');
   useEffect(() => { update(data.id); }, [sig, data.id, update]);
   if (!g) return null;
   const key = `g:${g.id}`;
-  const connected = accounts.filter((a) => runtime[a.id] === 'connected').length;
+  const connected = accounts.filter((a) => accState(ctx.cfg, runtime, a.id) === 'connected').length;
   const plats = [...new Set(accounts.map((a) => a.platform))];
   const pct = accounts.length ? accounts.reduce((s, a) => s + (a.equity - a.balance), 0) / accounts.reduce((s, a) => s + a.balance, 0) * 100 : 0;
   let cls = `gn${selected ? ' sel' : ''}`;
@@ -125,7 +125,7 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
 export const AccountNode = memo(({ data, selected }: NodeProps & { data: D }) => {
   const ctx = useCanvas();
   const acc = ctx.cfg.accounts.find((x) => x.id === data.id);
-  const st = useApp((s) => s.runtime.accounts[data.id] ?? 'disconnected');
+  const st = useApp((s) => accState(ctx.cfg, s.runtime, data.id));
   if (!acc) return null;
   const key = `a:${acc.id}`;
   let cls = `sn${selected ? ' sel' : ''}`;
@@ -136,14 +136,14 @@ export const AccountNode = memo(({ data, selected }: NodeProps & { data: D }) =>
   const lt = ctx.linkTargets?.get(key);
   return (
     <div className={cls}>
-      <span className={`tdot${st === 'connected' ? '' : st === 'reconnecting' ? ' rec' : ' off'}`} />
+      <span className={`tdot${st === 'connected' ? '' : st === 'reconnecting' || st === 'connecting' ? ' rec' : ' off'}`} />
       <Handle type="target" position={Position.Left} id={key} className="hit" isConnectableStart={false} />
       <div className="gic" style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--soft2)', display: 'grid', placeItems: 'center' }}><KindIcon kind="account" size={17} /></div>
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 700 }}>{acc.name}</div>
         <div style={{ fontSize: 11.5, color: 'var(--c-5e686d)' }}>{acc.platform} · {acc.server}</div>
       </div>
-      <div className="bal" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 500 }}>{st === 'connected' ? money(acc.balance, acc.currency) : st === 'reconnecting' ? 'Reconnecting…' : 'Disconnected'}</div>
+      <div className="bal" style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 500 }}>{st === 'connected' ? money(acc.balance, acc.currency) : accLabel[st]}</div>
     </div>
   );
 });

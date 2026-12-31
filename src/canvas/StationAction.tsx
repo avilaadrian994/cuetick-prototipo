@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useApp } from '../store/app';
-import { reachedAccounts, accountsOf } from '../store/logic';
-import type { Automation, Config } from '../data/types';
+import { accountsOf, floating, kindLabel, reachedAccounts, signedMoney, uid } from '../store/logic';
+import { market } from '../data/seed';
+import type { Automation, Config, Ticket } from '../data/types';
 import { Sec } from './Inspector';
 import { Modal } from '../ui/Modal';
 
-type Pos = { id: string; acc: string; sym: string; side: 'Buy' | 'Sell'; vol: number; open: number; pnl: number; origin: string };
+const num = (v: string) => Number(v.replace(/,/g, '')) || undefined;
 
 export function StationAction({ a, cfg, enabled }: { a: Automation; cfg: Config; enabled: boolean }) {
   const s = useApp();
@@ -18,10 +19,13 @@ export function StationAction({ a, cfg, enabled }: { a: Automation; cfg: Config;
   const [entry, setEntry] = useState('2,650.00'); const [limit, setLimit] = useState('2,652.00'); const [exp, setExp] = useState('GTC');
   const [sending, setSending] = useState<null | 'Buy' | 'Sell'>(null);
   const [review, setReview] = useState<null | 'Buy' | 'Sell'>(null);
-  const [positions, setPositions] = useState<Pos[]>([
-    { id: 'p1', acc: 'solo-xau', sym: 'XAUUSD', side: 'Buy', vol: 0.5, open: 2641.2, pnl: 312.4, origin: 'Manual' },
-  ]);
   const accs = reachedAccounts(cfg, a.id);
+  // open trades of the linked accounts that are connected, whatever opened them (R112)
+  const tickets = s.tickets.filter((t) => accs.some((x) => x.id === t.accountId) && s.runtime.accounts[t.accountId] === 'connected');
+  const positions = tickets.filter((t) => !t.pending); const orders = tickets.filter((t) => t.pending);
+  const accName = (t: Ticket) => cfg.accounts.find((x) => x.id === t.accountId)!.name;
+  const from = (t: Ticket) => (t.origin === 'external' ? 'External' : t.originName ?? kindLabel[t.origin]);
+  const quote = market[inst];
   const links = cfg.links.filter((l) => l.source === a.id);
   const volFor = (accId: string) => {
     const l = links.find((x) => accountsOf(cfg, x.target).some((y) => y.id === accId));
@@ -46,7 +50,12 @@ export function StationAction({ a, cfg, enabled }: { a: Automation; cfg: Config;
     const lines = accs.map((x) => { const why = skipReason(x.id); return why ? { text: `${x.name} · skipped · ${why}`, tone: 'error' as const } : { text: `${x.name} · ${side} ${volFor(x.id).toFixed(2)} ${a.unit === 'Contracts' ? 'contracts' : 'lots'} · ${type === 'Market' ? 'filled' : 'placed'}` }; });
     const ok = lines.filter((l) => !l.tone).length;
     s.toast({ tone: ok === accs.length ? 'success' : ok === 0 ? 'error' : 'warning', title: `${side} ${inst} · ${ok} of ${accs.length} accounts`, lines });
-    if (type === 'Market') setPositions((p) => [...accs.filter((x) => !skipReason(x.id)).map((x, i) => ({ id: `p${Date.now()}${i}`, acc: x.name, sym: x.linkedSymbols.find((y) => y.instrument === inst)!.symbol, side, vol: volFor(x.id), open: 2648.3, pnl: 0, origin: 'Manual' })), ...p]);
+    const op = uid('op');
+    s.addTickets(accs.filter((x) => !skipReason(x.id)).map((x) => ({
+      op, accountId: x.id, instrument: inst, symbol: x.linkedSymbols.find((y) => y.instrument === inst)!.symbol, side, volume: volFor(x.id),
+      entry: type === 'Market' ? (side === 'Buy' ? quote.ask : quote.bid) : num(entry) ?? quote.bid, sl: num(sl), tp: num(tp), origin: 'station' as const, originName: a.name,
+      ...(type === 'Market' ? {} : { pending: { type, limit: type === 'Stop Limit' ? num(limit) : undefined, expiry: exp } }),
+    })));
   };
   const go = (side: 'Buy' | 'Sell') => (a.confirmBeforeSubmit ? setReview(side) : send(side));
 
@@ -57,7 +66,7 @@ export function StationAction({ a, cfg, enabled }: { a: Automation; cfg: Config;
     <>
       <div className="seg full" style={{ marginTop: 18 }}>
         <button className={tab === 'new' ? 'on' : ''} onClick={() => setTab('new')}>New order</button>
-        <button className={tab === 'open' ? 'on' : ''} onClick={() => setTab('open')}>Open trades · {positions.length}</button>
+        <button className={tab === 'open' ? 'on' : ''} onClick={() => setTab('open')}>Open trades · {tickets.length}</button>
       </div>
       {tab === 'new' ? (
         <>
@@ -78,7 +87,7 @@ export function StationAction({ a, cfg, enabled }: { a: Automation; cfg: Config;
               <div className="field" style={{ flex: 1 }}><label>Stop Loss</label><input className="input filled" placeholder="Optional" value={sl} onChange={(e) => setSl(e.target.value)} /></div>
               <div className="field" style={{ flex: 1 }}><label>Take Profit</label><input className="input filled" placeholder="Optional" value={tp} onChange={(e) => setTp(e.target.value)} /></div>
             </div>
-            <div className="kv" style={{ background: 'var(--soft2)', borderRadius: 8, padding: '8px 10px' }}><span style={{ fontSize: 12 }}>Reference<br />{accs[0]?.name ?? '-'}</span><span style={{ fontSize: 12 }}>Bid 2,648.10<br />Ask 2,648.30</span></div>
+            <div className="kv" style={{ background: 'var(--soft2)', borderRadius: 8, padding: '8px 10px' }}><span style={{ fontSize: 12 }}>Reference<br />{accs[0]?.name ?? '-'}</span><span style={{ fontSize: 12 }}>Bid {quote.bid.toLocaleString('en-US', { minimumFractionDigits: quote.digits })}<br />Ask {quote.ask.toLocaleString('en-US', { minimumFractionDigits: quote.digits })}</span></div>
           </Sec>
           <Sec title={`Volume per account · ${accs.filter((x) => !skipReason(x.id)).length} of ${accs.length}`}>
             {accs.map((x) => { const why = skipReason(x.id); return (
@@ -90,25 +99,36 @@ export function StationAction({ a, cfg, enabled }: { a: Automation; cfg: Config;
             <button className="btn" style={{ flex: 1, height: 40, background: 'var(--c-ffffff)', borderColor: 'var(--c-d7dcdf)', color: 'var(--c-0f1214)' }} disabled={!!sending || !accs.length || !(Number(vol) > 0)} onClick={() => go('Sell')}>{sending === 'Sell' ? <Loader2 size={14} className="spin" /> : null}Sell</button>
           </div>
         </>
-      ) : (
-        <Sec title="Positions" first>
-          {positions.map((p) => (
+      ) : (<>
+        <Sec title={`Positions · ${positions.length}`} first>
+          {positions.map((p) => { const pnl = floating(p); return (
             <div key={p.id} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10, marginBottom: 8 }}>
               <div className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
-                <span className="row"><span className={p.side === 'Buy' ? 'tag-buy' : 'tag-sell'}>{p.side}</span><b style={{ fontWeight: 500 }}>{p.sym}</b> {p.vol.toFixed(2)}</span>
-                <span className={p.pnl >= 0 ? 'pos' : 'neg'} style={{ fontWeight: 500 }}>{p.pnl >= 0 ? '+' : ''}{p.pnl.toFixed(2)}</span>
+                <span className="row"><span className={p.side === 'Buy' ? 'tag-buy' : 'tag-sell'}>{p.side}</span><b style={{ fontWeight: 500 }}>{p.symbol}</b> {p.volume.toFixed(2)}</span>
+                <span className={pnl > 0 ? 'pos' : pnl < 0 ? 'neg' : undefined} style={{ fontWeight: 500 }}>{signedMoney(pnl)}</span>
               </div>
-              <div className="help" style={{ margin: '4px 0 8px' }}>{p.acc} · {p.origin} · open {p.open}</div>
+              <div className="help" style={{ margin: '4px 0 8px' }}>{accName(p)} · {from(p)} · open {p.entry}</div>
               <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-                <button className="btn sm" onClick={() => s.toast({ tone: 'success', title: 'Stop Loss moved to entry', detail: `${p.acc} · ${p.sym}` })}>Break even</button>
-                <button className="btn sm" onClick={() => { setPositions((ps) => ps.map((x) => x.id === p.id ? { ...x, vol: Math.round(x.vol * 50) / 100 } : x)); s.toast({ tone: 'success', title: 'Closed 50 %', detail: `${p.acc} · ${p.sym}` }); }}>Partial close 50 %</button>
-                <button className="btn sm danger" onClick={() => { setPositions((ps) => ps.filter((x) => x.id !== p.id)); s.toast({ tone: 'success', title: 'Position closed', detail: `${p.acc} · ${p.sym} · ${p.pnl >= 0 ? '+' : ''}${p.pnl.toFixed(2)} USD` }); }}>Close</button>
+                <button className="btn sm" onClick={() => s.toast({ tone: 'success', title: 'Stop Loss moved to entry', detail: `${accName(p)} · ${p.symbol}` })}>Break even</button>
+                <button className="btn sm" onClick={() => { s.closeTickets([p.id], 0.5); s.toast({ tone: 'success', title: 'Closed 50 %', detail: `${accName(p)} · ${p.symbol}` }); }}>Partial close 50 %</button>
+                <button className="btn sm danger" onClick={() => { s.closeTickets([p.id]); s.toast({ tone: 'success', title: 'Position closed', detail: `${accName(p)} · ${p.symbol} · ${signedMoney(pnl)} USD` }); }}>Close</button>
               </div>
-            </div>
-          ))}
+            </div>); })}
           {!positions.length && <p className="help">No open positions from this station's destinations.</p>}
         </Sec>
-      )}
+        {orders.length > 0 && <Sec title={`Pending · ${orders.length}`}>
+          {orders.map((p) => (
+            <div key={p.id} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10, marginBottom: 8 }}>
+              <div className="row" style={{ justifyContent: 'space-between', fontSize: 13 }}>
+                <span className="row"><span className={p.side === 'Buy' ? 'tag-buy' : 'tag-sell'}>{p.side}</span><b style={{ fontWeight: 500 }}>{p.symbol}</b> {p.volume.toFixed(2)}</span>
+                <span>{p.pending!.type} {p.entry}</span>
+              </div>
+              <div className="help" style={{ margin: '4px 0 8px' }}>{accName(p)} · {from(p)} · {p.pending!.expiry}</div>
+              <button className="btn sm danger" onClick={() => { s.closeTickets([p.id]); s.toast({ tone: 'success', title: 'Order cancelled', detail: `${accName(p)} · ${p.symbol}` }); }}>Cancel order</button>
+            </div>
+          ))}
+        </Sec>}
+      </>)}
       {review && (
         <Modal onClose={() => setReview(null)}>
           <h3>Review order</h3>

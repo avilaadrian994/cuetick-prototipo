@@ -6,7 +6,7 @@ import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
 import { Tip } from '../ui/Tip';
 import { useApp } from '../store/app';
-import { money } from '../store/logic';
+import { floating, money } from '../store/logic';
 
 // deterministic pseudo-random
 const rng = (seed: number) => () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
@@ -163,7 +163,9 @@ export default function Dashboard() {
   // KPIs over the account history
   const days = gen.days;
   const bal = days.at(-1)!.bal;
-  const openPnl = 456.5;
+  const open = s.tickets.filter((t) => t.accountId === sel && !t.pending);
+  const openPnl = open.reduce((n, t) => n + floating(t), 0);
+  const pnlTone = openPnl > 0 ? 'pos' as const : openPnl < 0 ? 'neg' as const : undefined;
   const eq = bal + openPnl;
   const closed = gen.trades.filter((t) => t.exec === 'Success' && t.pnl !== null);
   const wins = closed.filter((t) => (t.pnl ?? 0) > 0);
@@ -230,8 +232,8 @@ export default function Dashboard() {
             <>
               <div className="kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16, marginBottom: 16 }}>
                 <Kpi l="Balance" v={n2(bal)} u={cur} />
-                <Kpi l="Equity" v={n2(eq)} u={cur} s={pctS((openPnl / bal) * 100)} tone="pos" />
-                <Kpi l="Open PnL" v={signed(openPnl)} u={cur} s="3 open positions" vt="pos" />
+                <Kpi l="Equity" v={n2(eq)} u={cur} s={pctS((openPnl / bal) * 100)} tone={pnlTone} />
+                <Kpi l="Open PnL" v={signed(openPnl)} u={cur} s={open.length ? `${open.length} open position${open.length === 1 ? '' : 's'}` : 'No open positions'} vt={pnlTone} />
                 <Kpi l="Win Rate" v={(closed.length ? (wins.length / closed.length) * 100 : 0).toFixed(1)} u="%" s={`${wins.length} of ${closed.length} closed trades`} tip={<><b>How it is calculated</b>Winning trades divided by all closed trades.</>} tipRight />
                 <Kpi l="Profit Factor" v={gl > 0 ? (gp / gl).toFixed(2) : '-'} tip={<><b>How it is calculated</b>Gross profit divided by gross loss of closed trades.</>} tipRight />
                 <Kpi l="Max Drawdown" v={`−${n2(mdd)}`} u={cur} s={`−${mddPct.toFixed(2)} %`} vt="neg" tone="neg" tip={<><b>How it is calculated</b>Largest fall of the balance from a previous peak, in money and as a % of that peak.</>} tipRight />

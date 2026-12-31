@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Config, Runtime, XY, Automation, Account, AccountStatus, RunState } from '../data/types';
-import { seedConfig, seedLayout, seedRuntime } from '../data/seed';
-import { clone, conflicts, uid, canLink, diff } from './logic';
+import type { Config, Runtime, XY, Automation, Account, AccountStatus, RunState, Ticket, Want } from '../data/types';
+import { seedConfig, seedLayout, seedRuntime, seedTickets } from '../data/seed';
+import { clone, conflicts, uid, canLink, diff, floating, isAlready } from './logic';
 
 export type Mode = 'edition' | 'action';
 export interface CommentMsg { id: string; author: string; text: string; at: number }
@@ -17,6 +17,7 @@ interface State {
   applied: Config;
   draft: Config;
   runtime: Runtime;
+  tickets: Ticket[];
   layout: Record<string, XY>;
   past: Config[];
   future: Config[];
@@ -81,25 +82,52 @@ interface State {
   removeElement: (id: string) => void;
   /** Removes several elements (and links) in one step, so a single Undo brings them all back. */
   removeElements: (ids: string[], linkIds?: string[]) => void;
-  moveAccount: (accId: string, groupId: string | null, at?: XY) => void;
+  /** `stop`: automations that must be stopped for the move. They stop on Apply, in the same undo step. */
+  moveAccount: (accId: string, groupId: string | null, at?: XY, stop?: string[]) => void;
   duplicateGroup: (id: string) => void;
   discard: () => void;
   apply: () => Promise<void>;
+
+  /** Start, Stop, Enable, Disable, Connect or Disconnect. Edition leaves it in the draft until Apply; Action does it now. */
+  setWanted: (ids: string[], w: Want) => void;
+  /** Changes the live configuration without touching the draft's own edits. */
+  patchLive: (fn: (c: Config) => void) => void;
 
   // immediate (runtime) actions
   setAccountStatus: (id: string, s: AccountStatus) => void;
   connectAccount: (id: string) => void;
   setAutoState: (id: string, s: RunState) => void;
-  closeAll: () => { positions: number; orders: number };
+  addTickets: (ts: Omit<Ticket, 'id' | 'number' | 'at'>[]) => void;
+  /** Closes positions (fully, or a fraction of their volume) and cancels pending orders. */
+  closeTickets: (ids: string[], fraction?: number) => void;
   resetDemo: () => void;
   completeSetup: (k: string) => void;
   setSettings: (fn: (s: State['settings']) => void) => void;
 }
 
+/** The live state changed by hand: drop what the draft (and its undo history) still asked for those elements, so Apply respects it (R104). */
+const dropWants = (s: State, ids: string[]) => {
+  const f = (c: Config): Config => {
+    if (!c.want || !ids.some((id) => id in c.want!)) return c;
+    const want = { ...c.want }; ids.forEach((id) => delete want[id]);
+    return { ...c, want };
+  };
+  return { draft: f(s.draft), past: s.past.map(f), future: s.future.map(f) };
+};
+/** Same edit on the applied configuration, the draft and its history, so it never shows up as an unapplied change. */
+const everywhere = (s: State, fn: (c: Config) => void) => {
+  const f = (c: Config) => { const n = clone(c); fn(n); return n; };
+  return { applied: f(s.applied), draft: f(s.draft), past: s.past.map(f), future: s.future.map(f) };
+};
+const syncEquity = (c: Config, tickets: Ticket[], ids: string[]) => c.accounts.forEach((a) => {
+  if (ids.includes(a.id)) a.equity = Math.round((a.balance + tickets.filter((t) => t.accountId === a.id).reduce((n, t) => n + floating(t), 0)) * 100) / 100;
+});
+
 const initial = () => ({
   applied: clone(seedConfig),
   draft: clone(seedConfig),
   runtime: clone(seedRuntime),
+  tickets: seedTickets(),
   layout: clone(seedLayout),
   past: [] as Config[],
   future: [] as Config[],
@@ -256,16 +284,18 @@ export const useApp = create<State>()(
             d.accounts = d.accounts.filter((a) => a.id !== id);
             d.automations = d.automations.filter((a) => a.id !== id);
             d.links = d.links.filter((l) => l.source !== id && l.target !== `a:${id}`);
+            if (d.want) delete d.want[id];
           }
         });
         set({ selection: null });
       },
-      moveAccount: (accId, groupId, at) => {
+      moveAccount: (accId, groupId, at, stop = []) => {
         const acc = get().draft.accounts.find((a) => a.id === accId);
         if (!acc || acc.groupId === groupId) return;
         get().edit((d) => {
           const a = d.accounts.find((x) => x.id === accId)!;
           a.groupId = groupId;
+          stop.forEach((id) => { d.want = { ...d.want, [id]: d.automations.find((x) => x.id === id)?.kind === 'bot' ? 'stopped' : 'disabled' }; });
           // a direct link from a source that already reaches the new group by header is redundant
           if (groupId) d.links = d.links.filter((l) => !(l.target === `a:${accId}` && d.links.some((m) => m.source === l.source && m.target === `g:${groupId}`)));
         });
@@ -294,30 +324,74 @@ export const useApp = create<State>()(
         }
         const n = diff(get().applied, get().draft).length;
         set({ applying: true });
+        let connect: string[] = [];
         await new Promise((r) => setTimeout(r, 900));
         set((s) => {
-          // bots whose config changed keep running state; new accounts stay disconnected
-          return { applied: clone(s.draft), applying: false, applyError: null, past: [], future: [] };
+          // elements keep their live state unless the draft asked for another one
+          const { want = {}, ...next } = clone(s.draft);
+          const runtime = clone(s.runtime);
+          for (const [id, w] of Object.entries(want)) {
+            if (next.automations.some((a) => a.id === id)) runtime.automations[id] = w as RunState;
+            else if (w === 'disconnected') runtime.accounts[id] = 'disconnected';
+          }
+          connect = next.accounts.filter((a) => want[a.id] === 'connected' || !s.applied.accounts.some((x) => x.id === a.id)).map((a) => a.id);
+          return { applied: next, draft: clone(next), runtime, applying: false, applyError: null, past: [], future: [] };
         });
+        // new accounts connect on their own (R98)
+        connect.forEach((id) => get().connectAccount(id));
         get().toast({ tone: 'success', title: 'Configuration applied', detail: n === 1 ? '1 change is now live.' : `${n} changes are now live.` });
       },
 
-      setAccountStatus: (id, st) => set((s) => ({ runtime: { ...s.runtime, accounts: { ...s.runtime.accounts, [id]: st } } })),
+      setWanted: (ids, w) => {
+        if (get().mode === 'action') {
+          ids.forEach((id) => {
+            if (w === 'connected') get().connectAccount(id);
+            else if (w === 'disconnected') get().setAccountStatus(id, w);
+            else get().setAutoState(id, w);
+          });
+          return;
+        }
+        get().edit((d) => {
+          const want = { ...d.want };
+          ids.forEach((id) => { if (isAlready(get().runtime, id, w)) delete want[id]; else want[id] = w; });
+          d.want = want;
+        });
+      },
+      patchLive: (fn) => set((s) => everywhere(s, fn)),
+      setAccountStatus: (id, st) => set((s) => ({ ...dropWants(s, [id]), runtime: { ...s.runtime, accounts: { ...s.runtime.accounts, [id]: st } } })),
       connectAccount: (id) => {
-        get().setAccountStatus(id, 'reconnecting');
+        get().setAccountStatus(id, 'connecting');
         setTimeout(() => {
-          if (get().runtime.accounts[id] === 'reconnecting') get().setAccountStatus(id, 'connected');
+          if (get().runtime.accounts[id] === 'connecting') set((s) => ({ runtime: { ...s.runtime, accounts: { ...s.runtime.accounts, [id]: 'connected' } } }));
         }, 1600);
       },
-      setAutoState: (id, st) => set((s) => ({ runtime: { ...s.runtime, automations: { ...s.runtime.automations, [id]: st } } })),
-      closeAll: () => ({ positions: 5, orders: 2 }),
+      setAutoState: (id, st) => set((s) => ({ ...dropWants(s, [id]), runtime: { ...s.runtime, automations: { ...s.runtime.automations, [id]: st } } })),
+      addTickets: (ts) => set((s) => {
+        const at = Date.now();
+        const tickets = [...ts.map((t, i) => ({ ...t, id: uid('t'), number: 90000000 + (at % 10000000) + i, at })), ...s.tickets];
+        return { tickets, ...everywhere(s, (c) => syncEquity(c, tickets, ts.map((t) => t.accountId))) };
+      }),
+      closeTickets: (ids, fraction = 1) => set((s) => {
+        const hit = s.tickets.filter((t) => ids.includes(t.id));
+        const rest = (t: Ticket) => (t.pending ? 0 : Math.round(t.volume * (1 - fraction) * 100) / 100);
+        const tickets = s.tickets.flatMap((t) => (!ids.includes(t.id) ? [t] : rest(t) > 0 ? [{ ...t, volume: rest(t) }] : []));
+        return { tickets, ...everywhere(s, (c) => {
+          hit.forEach((t) => {
+            const a = c.accounts.find((x) => x.id === t.accountId);
+            if (a) a.balance = Math.round((a.balance + floating(t) - floating({ ...t, volume: rest(t) })) * 100) / 100;
+          });
+          syncEquity(c, tickets, hit.map((t) => t.accountId));
+        }) };
+      }),
       resetDemo: () => set({ ...initial() }),
       completeSetup: (k) => set((s) => ({ setupDone: s.setupDone.includes(k) ? s.setupDone : [...s.setupDone, k] })),
       setSettings: (fn) => { const n = clone(get().settings); fn(n); set({ settings: n }); },
     }),
     {
       name: 'cuetick-proto-v1',
-      partialize: (s) => ({ auth: s.auth, applied: s.applied, draft: s.draft, runtime: s.runtime, layout: s.layout, comments: s.comments, mode: s.mode, settings: s.settings, setupDone: s.setupDone }),
+      partialize: (s) => ({ auth: s.auth, applied: s.applied, draft: s.draft, runtime: s.runtime, tickets: s.tickets, layout: s.layout, comments: s.comments, mode: s.mode, settings: s.settings, setupDone: s.setupDone }),
+      // a connection attempt does not survive a reload: finish it
+      onRehydrateStorage: () => (s) => { if (s) Object.entries(s.runtime.accounts).forEach(([id, st]) => { if (st === 'connecting') setTimeout(() => useApp.getState().connectAccount(id), 0); }); },
     },
   ),
 );

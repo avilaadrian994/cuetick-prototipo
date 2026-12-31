@@ -1,9 +1,30 @@
-import type { Config, Platform, Automation, Link } from '../data/types';
+import type { AccountStatus, Config, Platform, Automation, Link, Runtime, RunState, Ticket, Want } from '../data/types';
+import { market } from '../data/seed';
 
 export const uid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 7)}`;
 export const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 
 export const kindLabel: Record<string, string> = { bot: 'Bot', signal: 'Signal', calendar: 'Calendar', station: 'Trade Station' };
+
+/** State of an account or automation as `c` sees it: live for the applied configuration, the one it will have after Apply for the draft. */
+export const accState = (c: Config, rt: Runtime, id: string): AccountStatus => (c.want?.[id] as AccountStatus | undefined) ?? rt.accounts[id] ?? 'disconnected';
+export const autoState = (c: Config, rt: Runtime, id: string): RunState => (c.want?.[id] as RunState | undefined) ?? rt.automations[id] ?? 'stopped';
+export const accLabel: Record<AccountStatus, string> = { connected: 'Connected', connecting: 'Connecting...', reconnecting: 'Reconnecting...', disconnected: 'Disconnected' };
+
+/** Is the element already in the state `w` asks for? An account that is still trying to connect counts as on. */
+export function isAlready(rt: Runtime, id: string, w: Want) {
+  if (w === 'connected') return ['connected', 'connecting', 'reconnecting'].includes(rt.accounts[id]);
+  if (w === 'disconnected') return (rt.accounts[id] ?? 'disconnected') === 'disconnected';
+  return rt.automations[id] === w;
+}
+
+/** Floating PnL of an open position, in the account currency. */
+export function floating(t: Ticket) {
+  if (t.pending) return 0;
+  const m = market[t.instrument];
+  return Math.round((t.side === 'Buy' ? m.bid - t.entry : t.entry - m.ask) * t.volume * m.size * 100) / 100;
+}
+export const signedMoney = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function groupPlatform(c: Config, groupId: string): Platform | 'Unknown' | 'Mixed' {
   const ps = new Set(c.accounts.filter((a) => a.groupId === groupId).map((a) => a.platform));
@@ -111,6 +132,8 @@ export function conflicts(c: Config): Conflict[] {
 
 export interface Change { id: string; label: string; detail: string; focus?: string }
 
+const wantLabel: Record<Want, string> = { connected: 'Connect', disconnected: 'Disconnect', running: 'Start', stopped: 'Stop', enabled: 'Enable', disabled: 'Disable' };
+
 export function diff(applied: Config, draft: Config): Change[] {
   const ch: Change[] = [];
   const name = (c: Config, key: string) => targetName(c, key);
@@ -141,6 +164,12 @@ export function diff(applied: Config, draft: Config): Change[] {
     if (JSON.stringify(ra) !== JSON.stringify(ro)) ch.push({ id: `cn-${a.id}`, label: 'Settings changed', detail: a.name, focus: a.id });
   }
   for (const a of applied.automations) if (!draft.automations.some((x) => x.id === a.id)) ch.push({ id: `dn-${a.id}`, label: `${kindLabel[a.kind]} removed`, detail: a.name });
+  // Start, Stop, Enable, Connect... A new element is one single change, whatever state it will have.
+  for (const [id, w] of Object.entries(draft.want ?? {})) {
+    const o = [...applied.accounts, ...applied.automations].find((x) => x.id === id);
+    const n = [...draft.accounts, ...draft.automations].find((x) => x.id === id);
+    if (o && n) ch.push({ id: `st-${id}`, label: wantLabel[w], detail: n.name, focus: id });
+  }
   const lk = (l: Link) => `${l.source}>${l.target}`;
   const al = new Set(applied.links.map(lk)); const dl = new Set(draft.links.map(lk));
   for (const l of draft.links) if (!al.has(lk(l))) ch.push({ id: `nl-${l.id}`, label: 'New link', detail: `${autoName(draft, l.source)} → ${name(draft, l.target)}`, focus: l.id });

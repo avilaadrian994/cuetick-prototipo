@@ -32,7 +32,7 @@ export function AddAccountModal({ onClose, at }: { onClose: () => void; at: { x:
     } else if (step === 2) setStep(3);
     else {
       s.addAccount({ name: f.name.trim(), platform: f.platform, path: f.path, login: f.login, server: f.server, groupId: f.groupId || null }, at);
-      s.toast({ tone: 'info', title: `${f.name} added to the draft`, detail: 'Apply to save it, then connect it from the panel.' });
+      s.toast({ tone: 'info', title: `${f.name} added to the draft`, detail: 'It connects on its own when you press Apply.' });
       onClose();
     }
   };
@@ -72,7 +72,7 @@ export function AddAccountModal({ onClose, at }: { onClose: () => void; at: { x:
               {checking && i > 0 ? <Loader2 size={16} className="spin" /> : <Check size={16} color="var(--green)" />}{t}
             </div>
           ))}
-          <p className="help">{checking ? 'Checking the data…' : 'Everything looks right. The account will start disconnected; connect it after Apply.'}</p>
+          <p className="help">{checking ? 'Checking the data…' : 'Everything looks right. CueTick will try to connect when you click Apply.'}</p>
         </div>
       )}
       {step === 3 && (
