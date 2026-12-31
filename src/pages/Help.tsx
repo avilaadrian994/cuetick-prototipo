@@ -10,18 +10,19 @@ import { useTour } from '../shell/Tour';
 type Topic = { i: typeof Compass; t: string; guides: string[] };
 const topics: Topic[] = [
   { i: Compass, t: 'Getting started', guides: ['Sign in for the first time', 'Find your way around Cuetick', 'Edition and Action', 'Apply or discard changes'] },
-  { i: Wallet, t: 'Accounts and groups', guides: ['Add an MT5 account', 'Create a group of accounts', 'Move an account to another group', 'Reconnect an account', 'Match symbols between brokers'] },
+  { i: Wallet, t: 'Accounts and groups', guides: ['Add an account', 'Create a group of accounts', 'Move an account to another group', 'Reconnect an account', 'Match symbols between brokers'] },
   { i: Bot, t: 'Bots and signals', guides: ['Link a bot to a group', 'Start and stop a bot', 'Link a signal to an account', 'Install a new bot version'] },
   { i: CalendarDays, t: 'Calendars', guides: ['Add a rule to a calendar', 'Block new orders for a while', 'Flatten before the weekend'] },
   { i: ChartLine, t: 'Dashboard', guides: ['Read the Realized PnL calendar', 'Filter the Trades table', 'Understand Win Rate and Profit Factor'] },
   { i: Send, t: 'Telegram and Danger Zone', guides: ['Connect Telegram', 'Use Quick Zone in Telegram', 'Stop everything with the Danger Zone'] },
 ];
 const faq = [
-  ['What is the difference between Edition and Action?', 'Edition is where you change the Canvas: changes stay as a draft until you press Apply. Action shows what is applied and lets you operate: send orders, connect accounts, start bots.'],
+  ['What is the difference between Edition and Action?', 'Edition is where you change the Canvas: changes stay as a draft until you press Apply. Action shows what is applied and lets you operate: send orders, connect accounts and start bots right away. In Edition, connecting or starting something also waits for Apply.'],
   ["Why can't I link a bot to this group?", 'A bot works on one platform, the one its package declares. Groups are homogeneous, so a bot for MT5 can only reach MT5 groups and accounts. A source can link a group header or some of its accounts, never both.'],
   ['What does Flatten do in a calendar rule?', 'It cancels pending orders and closes positions within its scope, including manual ones and those of other automations. Combine it with Block to keep the block after closing.'],
   ['Which time zone do calendars use?', 'The single zone in Settings, Time Zone. The Dashboard uses it too.'],
-  ['How do I stop everything at once?', 'Open the red Danger Zone button at the bottom right: Stop all bots, Disable all signals or calendars, Disconnect all accounts, and Close all trades, which asks you to type CLOSE ALL.'],
+  ['How much does each account trade from a Trade Station?', 'It depends on the volume mode, which you set in Edition on the label of each link. Mirror sends the same volume, Multiplier multiplies it, and Proportional adjusts it to the balance or equity of each account. In Action, New order shows the final volume for every account before you send it.'],
+  ['How do I stop everything at once?', 'Open the red Danger Zone button at the bottom right: Stop all bots, Disable all signals or calendars, Disconnect all accounts and Close all trades. Each one asks you to confirm, and Close all trades also asks you to type CLOSE ALL.'],
 ];
 const allGuides = topics.flatMap((t) => t.guides.map((g) => ({ g, topic: t.t })));
 
@@ -58,7 +59,7 @@ export default function Help() {
                 {q ? (
                   <div style={{ marginTop: 22 }}>
                     <div className="sec-title">{results.length} results for «{q}»</div>
-                    {results.map((r) => <button key={r.t} className="card row" style={{ padding: '14px 16px', marginBottom: 8, justifyContent: 'space-between', boxShadow: 'none', width: '100%', cursor: r.topic ? 'pointer' : 'default' }} onClick={() => r.topic && openGuide(r.t, r.topic)}><span style={{ fontSize: 14, fontWeight: 500 }}>{r.t}</span><span className="help">{r.k}</span></button>)}
+                    {results.map((r) => <button key={r.t} className="card row" style={{ padding: '14px 16px', marginBottom: 8, justifyContent: 'space-between', boxShadow: 'none', width: '100%', cursor: 'pointer' }} onClick={() => { if (r.topic) return openGuide(r.t, r.topic); setQ(''); setView({ kind: 'home' }); setOpen(faq.findIndex(([a]) => a === r.t)); }}><span style={{ fontSize: 14, fontWeight: 500 }}>{r.t}</span><span className="help">{r.k}</span></button>)}
                     {!results.length && <div className="card" style={{ padding: 24, textAlign: 'center' }}><div style={{ fontWeight: 500 }}>No results</div><p className="help">Try other words, or tell us what you were looking for.</p><button className="btn dark" onClick={() => setChannel('problem')}><Bug size={15} strokeWidth={1} />Report a problem</button></div>}
                   </div>
                 ) : view.kind === 'topic' ? (
@@ -167,11 +168,11 @@ function Guide({ v, back }: { v: { guide: string; topic: string }; back: (topic?
     <div>{crumb}<h1 style={{ fontSize: 30, margin: '0 0 8px', fontWeight: 700 }}>{v.guide}</h1><p className="help">{v.topic}</p><div className="card" style={{ padding: 20, marginTop: 18 }}><p style={{ margin: 0, color: 'var(--text2)' }}>This guide is not written yet in the prototype. Open «Link a bot to a group» in Bots and signals to see a complete one.</p></div></div>
   );
   const steps = [
-    ['Open the Canvas in Edition', 'Go to Canvas in the sidebar and make sure the mode switch in the top bar shows Edition.'],
-    ['Add the bot', 'Hover the element palette on the left and drag Bot onto the Canvas, next to the group. Give it a clear name, for example “XAU Replicator”.'],
+    ['Open the Canvas in Edition', 'Go to Canvas and make sure the switch between Edition and Action is on Edition.'],
+    ['Add the bot', 'Drag Bot from the element palette on the left onto the Canvas, next to the group. On a phone, tap + and choose Bot. Give it a clear name and choose its Bot Package, which sets the platform it can reach.'],
     ['Connect the bot to the group', 'Drag from the bot’s handle to the group’s handle. While you drag, valid targets turn green; release over the group to create the link.'],
-    ['Set what the bot trades', 'With the link selected, the Inspector on the right shows its scope. Choose the symbols and check that every account in the group can trade them.'],
-    ['Apply the changes', 'The pill at the top right counts your unapplied changes. Open it to review them and press Apply. The bot starts trading the next time you switch it on in Action mode.'],
+    ['Set what the bot trades', 'Select the bot. In the panel on the right, choose Dry Run or Live and fill in the parameters of the package, such as the lot size and the symbols. Check that every account in the group can trade them.'],
+    ['Apply the changes', 'The card at the top of the Canvas counts your unapplied changes. Open it to review them and press Apply. Then switch to Action and press Start in the panel of the bot.'],
   ];
   return (
     <div>
@@ -181,7 +182,7 @@ function Guide({ v, back }: { v: { guide: string; topic: string }; back: (topic?
       <p style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--text2)', margin: '20px 0' }}>A bot only trades on the accounts it is linked to. Linking it to a group is the quickest way to run it on every account in that group, and any account you add to the group later starts following the bot automatically.</p>
       <div style={{ background: 'var(--soft2)', borderRadius: 12, padding: '16px 20px' }}>
         <div className="sec-title" style={{ marginBottom: 8 }}>Before you start</div>
-        {['The group already exists on the Canvas and has at least one connected account.', 'You know which symbols the bot should trade.', 'You are in Edition mode (top bar). Links can only be created there.'].map((b) => <div key={b} style={{ fontSize: 14, lineHeight: 1.5, marginTop: 4 }}>•  {b}</div>)}
+        {['The group already exists on the Canvas and has at least one connected account.', 'You know which symbols the bot should trade.', 'You are in Edition. Links can only be created there.'].map((b) => <div key={b} style={{ fontSize: 14, lineHeight: 1.5, marginTop: 4 }}>•  {b}</div>)}
       </div>
       <h2 style={{ fontSize: 20, margin: '26px 0 14px' }}>Steps</h2>
       {steps.map(([t, d], i) => (

@@ -242,7 +242,7 @@ export default function Dashboard() {
                 <Kpi l="Profit Factor" v={gl > 0 ? (gp / gl).toFixed(2) : '-'} tip={<><b>How it is calculated</b>Gross profit divided by gross loss of closed trades.</>} tipRight />
                 <Kpi l="Max Drawdown" v={`−${n2(mdd)}`} u={cur} s={`−${mddPct.toFixed(2)} %`} vt="neg" tone="neg" tip={<><b>How it is calculated</b>Largest fall of the balance from a previous peak, in money and as a % of that peak.</>} tipRight />
               </div>
-              <div className="dash-2" style={{ display: 'grid', gridTemplateColumns: '1.45fr 1fr', gap: 16, marginBottom: 16 }}>
+              <div className="dash-2" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.45fr) minmax(0, 1fr)', gap: 16, marginBottom: 16 }}>
                 <div className="card" style={{ padding: '22px 20px 12px' }}>
                   <div style={{ fontWeight: 700, fontSize: 15 }}>Balance Curve</div>
                   <div className="help" style={{ marginBottom: 12 }}>Deposits and withdrawals are included.</div>
@@ -269,8 +269,8 @@ export default function Dashboard() {
                       <button className="btn sm" style={{ width: 28, padding: 0 }} disabled={month.getMonth() === END.getMonth() && month.getFullYear() === END.getFullYear()} onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight size={14} /></button>
                     </div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr) 1.1fr', gap: 5, marginTop: 16, fontSize: 11 }}>
-                    {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Week'].map((d) => <div key={d} className="help" style={{ padding: '0 4px 4px' }}>{d}</div>)}
+                  <div className="pnl-grid">
+                    {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Week'].map((d) => <div key={d} className={`help${d === 'Week' ? ' wk' : ''}`} style={{ padding: '0 4px 4px' }}>{d}</div>)}
                     {weeks.map((w, wi) => {
                       const wDays = w.filter((d) => d <= END && d.getMonth() === month.getMonth());
                       const wk = wDays.reduce((a, d) => a + (byDay.get(d.toDateString())?.pnl ?? 0), 0);
@@ -283,15 +283,15 @@ export default function Dashboard() {
                           const k = d.toDateString();
                           const isToday = sameDay(d, END);
                           return (
-                            <button key={k} onClick={() => v && setDateF(dayPicked === k ? { kind: 'all' } : { kind: 'day', day: k })} style={{ height: 62, borderRadius: 6, border: dayPicked === k ? '1.5px solid var(--text)' : '1px solid var(--line)', boxShadow: dayPicked === k ? '0 4px 10px rgba(55,73,79,.05), 0 18px 18px rgba(55,73,79,.04), 0 40px 24px rgba(55,73,79,.03)' : 'none', position: 'relative', zIndex: dayPicked === k ? 1 : 0, background: !inM ? 'var(--c-ffffff)' : v > 0 ? 'var(--c-eaf6ef)' : v < 0 ? 'var(--c-fbeded)' : 'var(--soft)', textAlign: 'left', padding: '4px 5px', opacity: inM ? 1 : 0.45, cursor: v ? 'pointer' : 'default' }}>
+                            <button key={k} aria-label={`${fmtD(d)}${v ? `, ${signed(v)} ${cur}` : ''}`} onClick={() => v && setDateF(dayPicked === k ? { kind: 'all' } : { kind: 'day', day: k })} style={{ height: 62, borderRadius: 6, border: dayPicked === k ? '1.5px solid var(--text)' : '1px solid var(--line)', boxShadow: dayPicked === k ? '0 4px 10px rgba(55,73,79,.05), 0 18px 18px rgba(55,73,79,.04), 0 40px 24px rgba(55,73,79,.03)' : 'none', position: 'relative', zIndex: dayPicked === k ? 1 : 0, background: !inM ? 'var(--c-ffffff)' : v > 0 ? 'var(--c-eaf6ef)' : v < 0 ? 'var(--c-fbeded)' : 'var(--soft)', textAlign: 'left', padding: '4px 5px', opacity: inM ? 1 : 0.45, cursor: v ? 'pointer' : 'default' }}>
                               {isToday ? <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--c-ffffff)', background: v > 0 ? 'var(--c-1f7a45)' : v < 0 ? 'var(--c-b42318)' : 'var(--c-0f1214)', width: 18, height: 18, borderRadius: 9, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', margin: '-1px 0 -1px -3px' }} title="Today">{d.getDate()}</div> : <div style={{ fontSize: 10.5, color: 'var(--text2)' }}>{d.getDate()}</div>}
-                              {v !== 0 && <><div className={v > 0 ? 'pos' : 'neg'} style={{ fontWeight: 500, fontSize: 11 }}>{signed(v, 0)}</div><div className={v > 0 ? 'pos' : 'neg'} style={{ fontSize: 9.5 }}>{pctS(pct)}</div></>}
+                              {v !== 0 && <><div className={`fig ${v > 0 ? 'pos' : 'neg'}`} style={{ fontWeight: 500, fontSize: 11 }}>{signed(v, 0)}</div><div className={`fig ${v > 0 ? 'pos' : 'neg'}`} style={{ fontSize: 9.5, letterSpacing: '-0.02em' }}>{pctS(pct)}</div></>}
                             </button>
                           );
                         }),
-                        <div key={`w${wi}`} style={{ height: 62, borderRadius: 6, background: 'var(--soft2)', padding: '4px 6px' }}>
+                        <div key={`w${wi}`} className="wk" style={{ height: 62, borderRadius: 6, background: 'var(--soft2)', padding: '4px 6px' }}>
                           <div style={{ fontSize: 10.5, color: 'var(--text2)' }}>W{isoWeek(w[0])}</div>
-                          {wk !== 0 && <><div className={wk > 0 ? 'pos' : 'neg'} style={{ fontWeight: 500, fontSize: 11 }}>{signed(wk, 0)}</div><div className={wk > 0 ? 'pos' : 'neg'} style={{ fontSize: 9.5 }}>{pctS(wkPct)}</div></>}
+                          {wk !== 0 && <><div className={wk > 0 ? 'pos' : 'neg'} style={{ fontWeight: 500, fontSize: 11 }}>{signed(wk, 0)}</div><div className={wk > 0 ? 'pos' : 'neg'} style={{ fontSize: 9.5, letterSpacing: '-0.02em' }}>{pctS(wkPct)}</div></>}
                         </div>,
                       ];
                     })}
@@ -478,9 +478,9 @@ function OriginFilter({ v, set }: { v: OriginF; set: (x: OriginF) => void }) {
 
 function Kpi({ l, v, u, s, tone, vt, tip, tipRight }: { l: string; v: string; u?: string; s?: string; tone?: 'pos' | 'neg'; vt?: 'pos' | 'neg'; tip?: React.ReactNode; tipRight?: boolean }) {
   return (
-    <div className="card" style={{ padding: '18px 18px 16px', minHeight: 116 }}>
+    <div className="card kpi">
       <div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontSize: 13, color: 'var(--text2)' }}>{l}</span>{tip && <Tip align={tipRight ? 'right' : 'left'}>{tip}</Tip>}</div>
-      <div className={vt} style={{ fontSize: 24, fontWeight: 500, margin: '8px 0 6px', letterSpacing: '-0.01em' }}>{v} {u && <span style={{ fontSize: 12, color: 'var(--text2)' }}>{u}</span>}</div>
+      <div className={`kpi-v ${vt ?? ''}`}>{v} {u && <span style={{ fontSize: 12, color: 'var(--text2)' }}>{u}</span>}</div>
       {s && <div className={tone} style={{ fontSize: 11.5, color: tone ? undefined : 'var(--muted)' }}>{s}</div>}
     </div>
   );

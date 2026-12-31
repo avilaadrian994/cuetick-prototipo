@@ -313,3 +313,14 @@ select.input:disabled { cursor: default; }
 .bp-phone .trade-filters .btn { width: 100% !important; }
 
 :root[data-theme="dark"] { --amber-soft: var(--c-fdf7ec); }
+
+/* Dashboard figures: the amount and its currency stay on one line in narrow cards */
+.kpi { container: kpi / inline-size; position: relative; min-height: 116px; padding: 18px 18px 16px; } .kpi-v { margin: 8px 0 6px; font-size: 24px; line-height: 30px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; }
+@container kpi (max-width: 180px) { .kpi-v { font-size: 19px; } }
+.bp-phone .kpi .tip { position: static; } .bp-phone .kpi .tip-box { left: 8px; right: 8px; top: 44px; width: auto; max-width: none; z-index: 5; } .bp-phone .tip-right .tip-box { max-width: 210px; } .bp-phone .kpi .tip-right .tip-box { max-width: none; }
+@container kpi (max-width: 150px) { .kpi-v { font-size: 16px; } }
+.pnl-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(0, 1.1fr); gap: 5px; margin-top: 16px; font-size: 11px; white-space: nowrap; }
+@media (max-width: 1500px) { .pnl-grid { gap: 3px; } .pnl-grid .fig + .fig { font-size: 9px !important; letter-spacing: -0.04em !important; } .pnl-grid > button { padding-left: 3px !important; padding-right: 2px !important; } }
+/* on the phone the days only carry their color: a tap filters the trades of that day */
+.bp-phone .pnl-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } .bp-phone .pnl-grid :is(.wk, .fig) { display: none; } .bp-phone .pnl-grid > button { height: 48px !important; padding: 4px 6px !important; display: flex; align-items: flex-start; }
+.tabbar:not(.rail) .tab { width: auto; flex: 0 1 72px; min-width: 0; } .bp-phone { min-width: 0; } .bp-phone > * { min-width: 0; }
