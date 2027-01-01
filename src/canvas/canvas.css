@@ -30,7 +30,7 @@
 .sel > .an, .an.sel { box-shadow: var(--shadow-float); }
 .dim { opacity: .35; }
 .dim4 { opacity: .4; }
-.cv .pending { outline: 1.5px dashed var(--amber); outline-offset: 3px; }
+.cv .pending { --dash: var(--amber); }
 .conflict { border-color: var(--c-ff5c6c) !important; background: var(--c-fff8f8); }
 
 .h-src.react-flow__handle { width: 20px; height: 20px; background: var(--handle); border: 1.5px solid var(--c-cad5d9); right: 0; }
@@ -56,7 +56,7 @@
 
 .ar.drag-src { opacity: .35; }
 .ar.editable { cursor: grab; }
-.empty-rows { border: 1px dashed var(--line2); border-radius: 8px; font-size: 12px; color: var(--muted); padding: 14px; text-align: center; }
+.empty-rows { position: relative; border: 1px solid transparent; --dash: var(--line2); border-radius: 8px; font-size: 12px; color: var(--muted); padding: 14px; text-align: center; }
 
 .sn { width: 335px; height: 70px; border-radius: 12px; box-shadow: var(--shadow-card); display: flex; align-items: center; gap: 10px; padding: 0 14px 0 10px; position: relative; transition: opacity .15s, border-color .15s; }
 .sn.sel { box-shadow: var(--shadow-float); }
@@ -110,7 +110,7 @@
 .reach { width: 100%; border: 0; background: none; text-align: left; } .inspector .reach > span:first-child { color: var(--text); font-weight: 500; } .inspector .reach > span:last-child { color: var(--c-4f585d); font-weight: 400; } .reach:hover > span:first-child { text-decoration: underline; }
 .none { margin: 0; font-size: 13px; color: var(--c-4f585d); }
 .rm { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font-size: 13px; font-weight: 500; color: var(--red-d); } .rm:hover { text-decoration: underline; }
-.url { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 12px; border: 1px dashed var(--line2); border-radius: 8px; font-size: 13px; color: var(--c-4f585d); } .url > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .url .icon-btn { width: 30px; height: 30px; }
+.url { position: relative; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 4px 0 12px; border: 1px solid transparent; --dash: var(--line2); border-radius: 8px; font-size: 13px; color: var(--c-4f585d); } .url > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .url .icon-btn { width: 30px; height: 30px; }
 .params { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 10px; align-items: start; } .params .field { margin: 0; } .params .wide { grid-column: 1 / -1; } .params .kv { padding: 0; } .params .kv > span:first-child { color: var(--text); font-weight: 500; }
 .failed-box { margin-top: 20px; } .failed-box .btn { margin-top: 12px; height: 36px; }
 .overview { width: 320px; background: var(--c-ffffff); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-float); padding: 14px; }
@@ -429,15 +429,15 @@ body.pal-dragging, body.pal-dragging * { cursor: grabbing !important; user-selec
 .cd-bl b, .cd-bl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; } .cd-bl b { font-size: 13px; line-height: 18px; } .cd-bl span { font-size: 12px; line-height: 16px; font-weight: 500; }
 .cd-cell.many .cd-bl { height: 64px; padding: 5px; gap: 1px; } .cd-cell.many .cd-bl b { font-size: 12px; line-height: 16px; flex: none; } .cd-cell.many .cd-bl span { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .cd-bl.n3 { padding: 5px 3px !important; } .cd-bl.n3 b { font-size: 11px !important; } .cd-bl.n3 span { font-size: 11px; }
-.cd-bl.off { background: var(--surface); border-style: dashed; border-color: var(--ht); }
-.cd-bl.on { background: var(--ho); box-shadow: inset 0 0 0 1px var(--ht); border-color: var(--ht); } .cd-bl.off.on { box-shadow: none; border-width: 2px; padding: 6px 8px; }
+.cd-bl.off { background: var(--surface); border-color: transparent; position: relative; overflow: visible; }
+.cd-bl.on { background: var(--ho); box-shadow: inset 0 0 0 1px var(--ht); border-color: var(--ht); } .cd-bl.off.on { box-shadow: none; border-color: transparent; }
 .cd-more { flex: 0 0 28px; height: 64px; border: 1px solid var(--line2); border-radius: 8px; background: none; color: var(--text); font-size: 11px; font-weight: 700; padding: 0; }
 .cd-empty { position: absolute; left: 0; right: 0; top: 50%; text-align: center; margin: 0; padding: 0 20px; font-size: 13px; color: var(--text2); z-index: 1; }
 .cd-day { flex: 1; min-width: 0; overflow: auto; padding: 8px 14px; position: relative; }
 .cd-dr { width: 100%; display: grid; grid-template-columns: 90px minmax(0, 330px) minmax(0, 1fr); align-items: center; min-height: 40px; padding: 8px 10px; margin-bottom: 4px; border: 0; border-radius: 8px; background: none; color: var(--text); text-align: left; font-size: 13px; line-height: 18px; font-weight: 500; }
 .cd-dr.h { min-height: 32px; padding: 6px 10px; color: var(--text2); } .cd-dr em { display: block; font-style: normal; } .cd-dr em + em { margin-top: 4px; } .cd-dr > span { min-width: 0; }
 button.cd-dr:hover { background: var(--soft2); } button.cd-dr.on { background: var(--hb); } button.cd-dr.on .cd-tag { background: var(--ho); }
-.cd-dr .cd-tag { vertical-align: middle; } .cd-dr .cd-tag.off { background: none; box-shadow: none; outline: 1px dashed var(--ht); outline-offset: -1px; }
+.cd-dr .cd-tag { vertical-align: middle; } .cd-dr .cd-tag.off { background: none; box-shadow: none; position: relative; }
 .cd-d { width: 340px; flex: none; border-left: 1px solid var(--line2); padding: 16px 20px; overflow: auto; font-size: 13px; line-height: 18px; font-weight: 500; }
 .cd-dh { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 28px; padding-right: 34px; } .cd-dh .icon-btn { position: absolute; right: -4px; top: 0; } .cd-fq { color: var(--text2); }
 .cd-n { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; } .cd-n b { font-size: 20px; line-height: 27px; word-break: break-word; } .cd-n .cd-tag { flex: none; }

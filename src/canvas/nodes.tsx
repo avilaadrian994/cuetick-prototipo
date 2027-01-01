@@ -5,6 +5,7 @@ import { ChevronDown } from 'lucide-react';
 import { useApp } from '../store/app';
 import { useCanvas } from './ctx';
 import { KindIcon } from './icons';
+import { Dash } from '../ui/Dash';
 import { accLabel, accState, autoPlatform, autoState, groupReturn, kindLabel, money } from '../store/logic';
 import type { Account } from '../data/types';
 
@@ -35,6 +36,7 @@ export const AutomationNode = memo(({ data, selected }: NodeProps & { data: D })
   if (ctx.conflictNodes.has(a.id)) cls += ' conflict';
   return (
     <div className={cls} data-state={st}>
+      {ctx.pendingNodes.has(a.id) && <Dash out={3} />}
       <span className="ntip" role="tooltip">{kindLabel[a.kind]}</span>
       <div className="ic">{on && <i className="run" aria-hidden />}<KindIcon kind={a.kind} size={32} /></div>
       <div style={{ minWidth: 0 }}>
@@ -73,6 +75,7 @@ function AccountRow({ acc }: { acc: Account }) {
     <div className={`${cls} nodrag`} data-acc={acc.id}
       onClick={(e) => { if (useApp.getState().tool === 'note') return; e.stopPropagation(); select({ kind: 'node', id: acc.id }); }}
       onPointerDown={(e) => { if (ctx.editing && e.button === 0 && useApp.getState().tool === 'select') ctx.startAccountDrag(acc.id, e); }}>
+      {ctx.pendingNodes.has(acc.id) && <Dash />}
       <span className={`tdot${st === 'connected' ? '' : st === 'reconnecting' || st === 'connecting' ? ' rec' : ' off'}`} />
       <Handle type="target" position={Position.Left} id={key} className="hit" isConnectableStart={false} />
       <div className="an1">{acc.name}</div>
@@ -104,6 +107,7 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
   const hdCls = ctx.linkTargets ? targetCls(key, ctx) : '';
   return (
     <div className={cls} data-drop-group={g.id}>
+      {ctx.pendingNodes.has(g.id) && <Dash out={3} />}
       <div className={`hd ${hdCls}`} style={hdCls === 'tgt-ok' ? { borderRadius: 8 } : undefined}>
         <span className={`tdot big`} style={{ left: -32 }} />
         <Handle type="target" position={Position.Left} id={key} className="hit" isConnectableStart={false} style={{ left: -22, width: 'calc(100% + 22px)' }} />
@@ -120,7 +124,7 @@ export const GroupNode = memo(({ data, selected }: NodeProps & { data: D }) => {
       {!g.collapsed && (
         <div className="rows">
           {accounts.map((a) => <AccountRow key={a.id} acc={a} />)}
-          {accounts.length === 0 && <div className="empty-rows">{ctx.editing ? 'Drag accounts here' : 'No accounts'}</div>}
+          {accounts.length === 0 && <div className="empty-rows"><Dash />{ctx.editing ? 'Drag accounts here' : 'No accounts'}</div>}
         </div>
       )}
       {ret && open && (
@@ -152,6 +156,7 @@ export const AccountNode = memo(({ data, selected }: NodeProps & { data: D }) =>
   if (ctx.accountDrag && ctx.accountDrag.accId !== acc.id) cls += ' dim';
   return (
     <div className={cls}>
+      {ctx.pendingNodes.has(acc.id) && <Dash out={3} />}
       <span className={`tdot${st === 'connected' ? '' : st === 'reconnecting' || st === 'connecting' ? ' rec' : ' off'}`} />
       <Handle type="target" position={Position.Left} id={key} className="hit" isConnectableStart={false} />
       <div className="gic"><KindIcon kind="account" size={18} /></div>

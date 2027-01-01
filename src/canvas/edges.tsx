@@ -1,5 +1,6 @@
 import { BaseEdge, EdgeLabelRenderer } from '@xyflow/react';
 import { SlidersHorizontal } from 'lucide-react';
+import { DASH } from '../ui/Dash';
 import type { EdgeProps, ConnectionLineComponentProps } from '@xyflow/react';
 
 export type LinkData = { state: 'normal' | 'new' | 'removed' | 'conflict'; rel: boolean; dim: boolean;
@@ -20,14 +21,14 @@ export function LinkEdge({ id, sourceX, sourceY, targetX: tx, targetY, targetHan
   const vol = data?.vol;
   const st = data?.state ?? 'normal';
   let stroke = 'var(--c-cad5d9)';
-  let dash: string | undefined;
+  let dashed = false;
   if (data?.rel || selected) stroke = 'var(--c-32454b)';
-  if (st === 'new') { stroke = selected ? 'var(--c-8a5208)' : 'var(--c-c27a12)'; dash = '5 4'; }
-  if (st === 'removed') { stroke = 'var(--c-d14343)'; dash = '4 4'; }
+  if (st === 'new') { stroke = selected ? 'var(--c-8a5208)' : 'var(--c-c27a12)'; dashed = true; }
+  if (st === 'removed') { stroke = 'var(--c-d14343)'; dashed = true; }
   if (st === 'conflict') stroke = 'var(--c-ff5c6c)';
   return (
     <>
-      <BaseEdge id={id} path={path} style={{ stroke, strokeWidth: selected ? 2 : 1.5, strokeDasharray: dash, strokeLinecap: 'round', opacity: data?.dim ? 0.25 : st === 'removed' ? 0.55 : 1, transition: 'opacity .15s' }} />
+      <BaseEdge id={id} path={path} style={{ stroke, strokeWidth: selected ? 2 : 1.5, strokeLinecap: 'round', ...(dashed && DASH), opacity: data?.dim ? 0.25 : st === 'removed' ? 0.55 : 1, transition: 'opacity .15s' }} />
       {vol && <EdgeLabelRenderer>
         <button className={`vol-tag nodrag nopan ${vol.open ? 'open' : vol.tone}`} data-vol={id} aria-label={`Volume mode of ${vol.name}: ${vol.text}`} aria-expanded={vol.open}
           style={{ transform: `translate(-50%, -50%) translate(${at(sourceX, sourceX + dx, targetX - dx, targetX)}px, ${at(sourceY, sourceY, targetY, targetY)}px)`, opacity: data?.dim ? 0.25 : 1 }}

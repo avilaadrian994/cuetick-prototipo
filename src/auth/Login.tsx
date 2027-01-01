@@ -6,6 +6,7 @@ import { Logo } from '../ui/Logo';
 import { useApp } from '../store/app';
 import { PasswordInput, pwRules } from './PasswordInput';
 import './auth.css';
+import { Dash } from '../ui/Dash';
 
 export function AuthFrame({ children, note }: { children: React.ReactNode; note?: React.ReactNode }) {
   return (
@@ -14,7 +15,7 @@ export function AuthFrame({ children, note }: { children: React.ReactNode; note?
       <Logo size={30} />
       <div className="acard">{children}</div>
       <div className="foot">Cuetick · Access by invitation</div>
-      {note && <div className="proto-note">{note}</div>}
+      {note && <div className="proto-note"><Dash />{note}</div>}
     </div>
   );
 }

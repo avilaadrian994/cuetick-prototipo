@@ -330,3 +330,7 @@ select.input:disabled { cursor: default; }
 /* on the phone the days only carry their color: a tap filters the trades of that day */
 .bp-phone .pnl-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } .bp-phone .pnl-grid :is(.wk, .fig) { display: none; } .bp-phone .pnl-grid > button { height: 48px !important; padding: 4px 6px !important; display: flex; align-items: flex-start; }
 .tabbar:not(.rail) .tab { width: auto; flex: 0 1 72px; min-width: 0; } .bp-phone { min-width: 0; } .bp-phone > * { min-width: 0; }
+
+/* The one dashed line (src/ui/Dash.tsx). Never use a dashed CSS border: its pattern depends on the browser and its ends are square. */
+.dash { position: absolute; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.dash rect { stroke: var(--dash, currentColor); }

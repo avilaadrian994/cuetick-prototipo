@@ -7,6 +7,7 @@ import { WEEK, dated, hm, iso, ruleState, runs, symbolsText, wallNow, wd } from 
 import type { Run } from '../store/rules';
 import type { Automation, CalendarRule, Config } from '../data/types';
 import { targetRows } from './parts';
+import { Dash } from '../ui/Dash';
 
 /* Calendar preview (R99 to R103): what the calendar rules will do, by week or by day. It only shows; rules are edited in their calendar. */
 
@@ -152,7 +153,7 @@ const cls = (o: Occ, picked: string | null) => `hue${o.hue}${o.off ? ' off' : ''
 const shown = (o: Occ, from: Date) => (o.run.start < from ? from : o.run.start);
 
 function Block({ o, picked, onPick, n = 1 }: { o: Occ; picked: string | null; onPick: (o: Occ) => void; n?: number }) {
-  return <button className={`cd-bl n${Math.min(n, 3)} ${cls(o, picked)}`} aria-pressed={o.key === picked} title={`${o.rule.name} · ${what(o)} · ${o.cal.name}`} onClick={() => onPick(o)}><b>{o.rule.name}</b><span>{what(o)}</span></button>;
+  return <button className={`cd-bl n${Math.min(n, 3)} ${cls(o, picked)}`} aria-pressed={o.key === picked} title={`${o.rule.name} · ${what(o)} · ${o.cal.name}`} onClick={() => onPick(o)}>{o.off && <Dash />}<b>{o.rule.name}</b><span>{what(o)}</span></button>;
 }
 
 /** A column for each day and a row for each start time (R100). */
@@ -211,7 +212,7 @@ function Day({ day, occs, picked, onPick, empty }: { day: Date; occs: Occ[]; pic
   return (
     <div className="cd-day">
       {rows.length > 0 && <div className="cd-dr h"><span>Time</span><span>Rule</span><span>Schedule</span></div>}
-      {rows.map(({ o, t, l }) => <button key={`${o.key} ${t}`} className={`cd-dr ${cls(o, picked)}`} aria-pressed={o.key === picked} onClick={() => onPick(o)}><span>{hm(new Date(t))}</span><span><i className={`cd-tag ${cls(o, null)}`}>{o.rule.name}</i></span><span>{l.map((x) => <em key={x}>{x}</em>)}</span></button>)}
+      {rows.map(({ o, t, l }) => <button key={`${o.key} ${t}`} className={`cd-dr ${cls(o, picked)}`} aria-pressed={o.key === picked} onClick={() => onPick(o)}><span>{hm(new Date(t))}</span><span><i className={`cd-tag ${cls(o, null)}`}>{o.off && <Dash />}{o.rule.name}</i></span><span>{l.map((x) => <em key={x}>{x}</em>)}</span></button>)}
       {!rows.length && <p className="cd-empty">{empty}</p>}
     </div>
   );

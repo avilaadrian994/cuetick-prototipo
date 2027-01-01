@@ -5,6 +5,7 @@ import { autoErrors, autoPlatform, autoState, platLabel } from '../store/logic';
 import type { Automation, Config } from '../data/types';
 import { seedConfig } from '../data/seed';
 import { Activity, Head, Label, Rows, Sec, State, Targets, TextField, lastTrade } from './parts';
+import { Dash } from '../ui/Dash';
 
 export function SignalPanel({ a, cfg, editing, nameError, upd }: { a: Automation; cfg: Config; editing: boolean; nameError?: string; upd: (fn: (x: Automation) => void) => void }) {
   const s = useApp();
@@ -27,7 +28,7 @@ export function SignalPanel({ a, cfg, editing, nameError, upd }: { a: Automation
   const link = (
     <div className="field">
       {editing ? <Label>URL</Label> : <label className="lbl-row">URL<span className="opt">HTTP POST</span></label>}
-      <div className="url"><span title={isNew ? undefined : url}>{isNew ? 'Available after Apply' : url}</span>
+      <div className="url"><Dash /><span title={isNew ? undefined : url}>{isNew ? 'Available after Apply' : url}</span>
         <button className="icon-btn" title="Copy URL" aria-label="Copy URL" disabled={isNew} onClick={() => copy('URL', url)}><Copy size={16} strokeWidth={1} /></button>
       </div>
     </div>
