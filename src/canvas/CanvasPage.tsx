@@ -18,6 +18,7 @@ import { Topbar } from '../shell/Topbar';
 import { Toasts } from '../ui/Toasts';
 import { Palette } from './Palette';
 import { Wave } from './Wave';
+import { useCanvasWheel, ZOOM } from './wheel';
 import { Notes } from './Notes';
 import { Toolbar } from './Toolbar';
 import { RightColumn } from './RightColumn';
@@ -191,37 +192,7 @@ function CanvasInner() {
   const [nodes, setNodes] = useState<Node[]>(derivedNodes);
   const inited = useNodesInitialized();
   const didFit = useRef(false);
-  // Mouse wheel zooms around the pointer (as in Figma), also over the palette, toolbar or note pins,
-  // unless the pointer is over a list that can still scroll that way.
-  useEffect(() => {
-    const el = wrap.current; if (!el || small) return;
-    const onWheel = (e: WheelEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.closest('.react-flow')) return; // React Flow already handles it
-      // Over the right column, the calendar preview or a modal the canvas never zooms: the wheel only scrolls them.
-      if (t.closest('.right-col, .cal-dock, .scrim')) return;
-      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
-      let dx = e.deltaX * k, dy = e.deltaY * k;
-      if (e.shiftKey && !dx) { dx = dy; dy = 0; }
-      for (let n: HTMLElement | null = t; n && n !== el; n = n.parentElement) {
-        const cs = getComputedStyle(n);
-        const canY = /(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1;
-        const canX = /(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 1;
-        if (canY && dy && (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0)) return;
-        if (canX && dx && (dx > 0 ? n.scrollLeft + n.clientWidth < n.scrollWidth - 1 : n.scrollLeft > 0)) return;
-      }
-      e.preventDefault();
-      const vp = rf.getViewport();
-      {
-        const box = el.getBoundingClientRect();
-        const px = e.clientX - box.left, py = e.clientY - box.top;
-        const zoom = Math.min(2, Math.max(0.3, vp.zoom * Math.pow(2, -dy * 0.002)));
-        rf.setViewport({ zoom, x: px - ((px - vp.x) * zoom) / vp.zoom, y: py - ((py - vp.y) * zoom) / vp.zoom });
-      }
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [rf, small]);
+  useCanvasWheel(wrap, rf);
 
   useEffect(() => { if (inited && !didFit.current) { didFit.current = true; requestAnimationFrame(() => rf.fitView(fitFor(bp))); } }, [inited, rf, bp]);
   // Keep React Flow's own selection (box or Shift-click can select several nodes) unless the app changed the selection.
@@ -415,12 +386,12 @@ function CanvasInner() {
             elementsSelectable={s.tool !== 'note'}
             selectionMode={SelectionMode.Partial}
             panOnScroll={false}
-            zoomOnScroll
+            zoomOnScroll={false}
             panActivationKeyCode="Space"
             multiSelectionKeyCode={['Shift', 'Meta', 'Control']}
             elevateEdgesOnSelect
             zIndexMode="manual"
-            minZoom={0.3} maxZoom={2}
+            minZoom={ZOOM.min} maxZoom={ZOOM.max}
             deleteKeyCode={null}
             proOptions={{ hideAttribution: true }}
           >
